@@ -1,0 +1,82 @@
+*C-98 - 03/12/2026*
+
+
+*RESUMO:*
+
+
+*Disponibilidade*
+11 D / 15 M
+( 07 DI / 04 DO / 04 II / 04 IN / 01 ITR / 07 IS / 01 IP / 01 AD)
+ 
+*Previsão até o final do dia:* 12 D / 15 M
+
+
+*Previsão de disponibilidade semanal*
+
+
+*Disponíveis:* 14
+-  2720, 2727, 2738
+
+
+*Montadas:* 15
+- 
+
+
+*Esforço  Aéreo*
+Anual: 10100:00 / 9341:50 / 92,49%
+
+
+*Motores disponíveis:* 22
+
+
+*CLA*
+[ ] 2723 - II - Realizando inspeções ID05-15-0A/01/07/20/MD/MG - DPE: 04/12
+
+
+*DACTA II*
+[ ] 2742 - DO
+
+
+*PAMA-LS*
+[ ] 2704 - DO
+[ ] 2706 - IP - 71 APE- DPE: A ser definido.
+[ ] 2724 - AD - Anv em desativação conforme rádio 106/OPGP-3/161026
+[ ] 2726 - IS - 88 AIFP - DPE: A ser definido.
+[ ] 2728 - IN - Em processo de montagem após sinistro - DPE: 26/02/27
+[ ] 2730 - IS - Sem motor e hélice - 41 IPLR - DPE: Aguarda DPE do PAMASP e PAMALS.
+[ ] 2734 - IS - Sem motor e hélice - 69 IPLR - DPE: Aguarda DPE do PAMASP e PAMALS.
+
+
+*1º ETA*
+[ ] 2727 - II - Realizando inspeções ID5-15-16 +06/01/02/09/11/20/21/22 - DPE: 08/12
+[ ] 2731 - DI
+[ ] 2732 - DI
+[ ] 2733 - IS - ANV com AIFP de motor - DPE: 03 DIAS após chegada do item.
+[ ] 2739 - DI
+
+
+*2º ETA*
+[ ] 2703 - ITR - Aguardando NUT,SELF-LOCKING,HEXAGON VOLUME 261304002547/0001A1639-32. DPE:  DPE 02 DIAS APÓS CHEGADA DOS ITENS
+[ ] 2708 - DO
+[ ] 2722 - DO
+[ ] 2729 - IS - Itens recolhidos ao PAMA-SP - 06 IPLR - DPE: 05 DIAS após retorno dos itens.
+
+
+*5º ETA*
+[ ] 2702 - II - Realizando inspeções ID5-15-02/06/07/08/11/ME/MG e 800FH - DPE: 10/01/27
+[ ] 2719 - II - Realizando inspeções ID5-15-06 e 66M - DPE: 04/12
+[ ] 2743 - IN - Motor excedeu parâmetro em voo - DPE: 04/12
+
+
+*6º ETA*
+[ ] 2709 - DI
+[ ] 2720 - IN - Agd gasket do radiador. - DPE: 03/12
+[ ] 2721 - IS - Agd atendimento de 04 AIFP e 03 IPLR - DPE: 04/12
+
+
+*7º ETA*
+[ ] 2736 - DI
+[ ] 2737 - DI
+[ ] 2738 - IN - GERADOR NÃO ENTRA NA BARRA APÓS A PARTIDA - DPE: 04/12
+[ ] 2740 - IS - Realizando inspeções ID5-15-(0A, 22, 21, 11, 09, 03, 15)(CEL), (3500H, MOT1M12, HSI)(MOT). - DPE: 07 DIAS após chegada do kit HSI.
+[ ] 2741 - DI
