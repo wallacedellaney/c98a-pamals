@@ -34,11 +34,7 @@
   ],
   "ultimo_dia_calculado": 4,
   "ultimo_dia_mes": 31,
-  "mmam_previa": 82.29,
-  "mmam_projetada": 75.94,
-  "inconsistencias": [
-    "Emergência 313260019158 (FAB 2740): campo 'Atd/cancelada' tem valor não reconhecido como data ('25/11/2026') — tratada como já encerrada antes do mês de referência (não entra no cômputo). Verificar manualmente.",
-    "Emergência 329260019439 (FAB 2721): campo 'Atd/cancelada' tem valor não reconhecido como data ('02/12/2026') — tratada como já encerrada antes do mês de referência (não entra no cômputo). Verificar manualmente.",
-    "Emergência 329260019446 (FAB 2721): campo 'Atd/cancelada' tem valor não reconhecido como data ('03/12/2026') — tratada como já encerrada antes do mês de referência (não entra no cômputo). Verificar manualmente."
-  ]
+  "mmam_previa": 85.42,
+  "mmam_projetada": 79.97,
+  "inconsistencias": []
 }

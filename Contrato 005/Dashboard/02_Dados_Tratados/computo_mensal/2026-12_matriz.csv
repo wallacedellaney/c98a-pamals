@@ -279,9 +279,9 @@ matricula,dia,fim_de_semana,montada
 2722,30,False,
 2722,31,False,
 2723,1,False,0.0
-2723,2,False,0.0
-2723,3,False,0.0
-2723,4,False,0.0
+2723,2,False,1.0
+2723,3,False,1.0
+2723,4,False,1.0
 2723,5,True,
 2723,6,True,
 2723,7,False,
