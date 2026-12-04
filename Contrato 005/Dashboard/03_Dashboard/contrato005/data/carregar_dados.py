@@ -6,6 +6,7 @@ data de modificação do arquivo como parte da chave do cache do Streamlit), sem
 precisar reiniciar o app.
 """
 
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -132,6 +133,40 @@ def carregar_historico_mmam():
     return pd.DataFrame(linhas).sort_values(["ano", "mes"]).reset_index(drop=True)
 
 
+
+def _data_planilha_br(valor):
+    """Converte uma data da planilha "Devoluções" (Google Sheets em pt-BR).
+
+    A coluna mistura data de verdade (célula formatada como data), texto
+    "dd/mm/aaaa" (célula de texto), alguns textos "m/d/aaaa" digitados no
+    formato americano e números de série do Sheets/Excel (ex.: 45805).
+    `pd.to_datetime` sem formato lia "07/05/2026" como 5 de julho e deixava
+    "30/06/2026" vazio (achado em 04/12/2026, na divisão consumíveis ×
+    reparáveis pedida pelo Wallace). Regra: dia/mês primeiro; mês/dia só
+    quando dia/mês é impossível."""
+    if valor is None:
+        return pd.NaT
+    if isinstance(valor, (pd.Timestamp, datetime)):
+        return pd.Timestamp(valor)
+    if isinstance(valor, (int, float)):
+        if pd.isna(valor) or not (20000 <= float(valor) <= 80000):
+            return pd.NaT
+        return pd.Timestamp("1899-12-30") + pd.Timedelta(days=float(valor))
+    texto = str(valor).strip()
+    if not texto:
+        return pd.NaT
+    for formato in ("%d/%m/%Y", "%m/%d/%Y", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d"):
+        try:
+            return pd.to_datetime(texto, format=formato)
+        except (ValueError, TypeError):
+            continue
+    return pd.NaT
+
+
+def converter_datas_planilha_br(serie):
+    return pd.to_datetime(serie.map(_data_planilha_br), errors="coerce")
+
+
 def carregar_devolucoes():
     """Empréstimos/devoluções de material — planilha "Devoluções". Ver
     00_Instrucoes/emprestimos.md. Status "Desconsiderado" (pedido do
@@ -145,8 +180,8 @@ def carregar_devolucoes():
         return pd.DataFrame(), None
     mtime = caminho.stat().st_mtime
     df = _ler_excel(str(caminho), mtime)
-    df["pedido_envio"] = pd.to_datetime(df["pedido_envio"], errors="coerce")
-    df["data_devolucao"] = pd.to_datetime(df["data_devolucao"], errors="coerce")
+    df["pedido_envio"] = converter_datas_planilha_br(df["pedido_envio"])
+    df["data_devolucao"] = converter_datas_planilha_br(df["data_devolucao"])
     df = df[df["status"] != "Desconsiderado"].copy()
     return df, mtime
 

@@ -159,3 +159,25 @@ mesma regra do resto da tela). Tabela da semana usa colunas só de texto
 ## Atualização
 
 `extrair_devolucoes.py` segue o mesmo padrão das outras fontes com credencial própria (`atualizar_do_drive()`, xlsx binário, sem risco de bug de encoding). **Ainda não está no agendamento automático** — roda manual por enquanto (`python3 extrair_devolucoes.py --atualizar-do-drive`, ou pedir na conversa). Perguntar ao Wallace se quer adicionar a uma cadência quando fizer sentido.
+
+## Consumíveis × Reparáveis (04/12/2026)
+
+Pedido do Wallace: "dividir um lado consumível e reparável... os consumíveis,
+a conta simples de quantos devolveram; dos reparáveis a gente não abate, só
+controla o fluxo (quantos pegou, quantos devolveu)". Seção nova logo abaixo
+dos indicadores da tela Empréstimos (`_secao_consumiveis_reparaveis`):
+
+- **Consumíveis (CAT C):** retirado × devolvido com baixa (só status "OK"),
+  em aberto, faixas de tempo desde o envio, alerta com a última devolução com
+  baixa e o que saiu depois dela.
+- **Reparáveis (CAT R/T):** sem baixa. Devolvido = "Reparável – computado"
+  (ou "OK" antigo); "Reparável – pendente" = informado sem comprovação.
+  Fluxo mensal e lista dos enviados antes de 01/07/2026 ainda em aberto
+  (prazo de devolução pedido à empresa em 04/12/2026).
+
+**Datas:** a planilha mistura célula de data, texto "dd/mm/aaaa", texto
+"m/d/aaaa" e número de série. `pd.to_datetime` puro lia "07/05/2026" como
+5 de julho e deixava "30/06/2026" vazio (157 datas de envio eram texto).
+Agora `carregar_dados.converter_datas_planilha_br` lê dia/mês primeiro
+(mês/dia só quando dia/mês é impossível) e converte o número de série.
+Teste: `tests/test_devolucoes_datas.py`.

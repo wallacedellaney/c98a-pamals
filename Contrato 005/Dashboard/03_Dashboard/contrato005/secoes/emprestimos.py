@@ -5,6 +5,7 @@ falta devolver, a partir da planilha "Devoluções". Ver
 
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
 from shared import horario
@@ -168,6 +169,168 @@ def _linha_mensal(df, coluna_data, cor):
     st.plotly_chart(fig, width="stretch")
 
 
+
+# ---------------------------------------------------------------------------
+# Consumíveis × Reparáveis — pedido do Wallace em 04/12/2026: "dividir um
+# lado consumível e reparável... os consumíveis, a gente vai fazer a conta
+# simples de quantos devolveram e ter uma estatística. Dos reparáveis, a gente
+# não abate, a gente vai controlar um fluxo de quantos itens estão sendo
+# movimentados, quantos devolveu, quantos pegou."
+# Regras (atas de agosto/setembro de 2026 e decisão de 09/11/2026): baixa só
+# para consumível (status "OK"); reparável (CAT R/T) só é computado, nunca
+# abatido — "Reparável – computado" (ou "OK" antigo) = devolvido;
+# "Reparável – pendente" = devolução informada sem comprovação.
+# ---------------------------------------------------------------------------
+CORTE_REPARAVEIS_ANTIGOS = pd.Timestamp(2026, 7, 1)
+VERMELHO = "#e2564f"
+CINZA = "#7d8796"
+FAIXAS_IDADE = [("até 30 dias", 0, 30), ("31 a 90", 31, 90), ("91 a 180", 91, 180),
+                ("181 a 365", 181, 365), ("mais de 365", 366, 100000)]
+
+
+def _classe_reparavel(linha):
+    if linha["status"] in ("Reparável – computado", "OK"):
+        return "Devolvido (computado)"
+    if linha["status"] == "Reparável – pendente":
+        return "Informada, sem comprovação"
+    if linha["aguardando_analise"]:
+        return "Informada, não analisada"
+    return "Sem devolução"
+
+
+def _fmt(n):
+    return f"{n:,.0f}".replace(",", ".")
+
+
+def _grafico_fluxo(meses, saida, volta, acumulado, nome_saida, nome_volta, nome_acum, cor_saida, cor_volta):
+    fig = go.Figure()
+    fig.add_bar(x=meses, y=saida, name=nome_saida, marker_color=cor_saida)
+    fig.add_bar(x=meses, y=volta, name=nome_volta, marker_color=cor_volta)
+    fig.add_scatter(x=meses, y=acumulado, name=nome_acum, yaxis="y2", mode="lines+markers",
+                    line=dict(color=VERMELHO, width=3))
+    fig.update_layout(
+        barmode="group", xaxis_title="", yaxis_title="Unidades no mês",
+        yaxis2=dict(overlaying="y", side="right", showgrid=False, title="Em aberto (acum.)",
+                    tickfont=dict(color=VERMELHO), title_font=dict(color=VERMELHO)),
+        legend=dict(orientation="h", y=-0.25, x=0),
+    )
+    layout_grafico(fig, altura=300)
+    return fig
+
+
+def _por_mes(serie_datas, pesos):
+    base = pd.DataFrame({"mes": serie_datas.dt.to_period("M").astype(str), "q": pesos}).dropna(subset=["mes"])
+    base = base[base["mes"] != "NaT"]
+    return base.groupby("mes")["q"].sum()
+
+
+def _secao_consumiveis_reparaveis(df):
+    st.markdown("##### Consumíveis × Reparáveis")
+    st.caption(
+        "Consumível (CAT C) dá baixa: só conta como devolvido o \"OK\" — entrega no PAMA-LS com etiqueta, "
+        "conferida pela Fiscalização. Reparável (CAT R/T) não dá baixa: só controle do fluxo "
+        "(retirado × devolvido × em aberto). Pedido do Wallace em 04/12/2026."
+    )
+    hoje = pd.Timestamp(horario.hoje_br())
+    cat = df["categoria"].astype(str).str.strip().str.upper()
+    cons = df[cat == "C"].copy()
+    rep = df[cat.isin(["R", "T"])].copy()
+
+    col_c, col_r = st.columns(2)
+
+    with col_c:
+        st.markdown("**Consumíveis — devolução com baixa**")
+        total = cons["quantidade_efetiva"].sum()
+        ok = cons.loc[cons["status"] == "OK"]
+        ok_q = ok["quantidade_efetiva"].sum()
+        aberto = cons[cons["status"] != "OK"].copy()
+        aberto["dias"] = (hoje - aberto["pedido_envio"]).dt.days
+        pct = 100 * ok_q / total if total else 0
+        mais180 = aberto[aberto["dias"] > 180]
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Retirado (un)", _fmt(total), help=f"{len(cons)} linhas")
+        m2.metric("Devolvido c/ baixa", f"{_fmt(ok_q)} un", f"{pct:.1f}%".replace(".", ","), delta_color="off")
+        m3.metric("Em aberto (un)", _fmt(aberto["quantidade_efetiva"].sum()), help=f"{len(aberto)} linhas")
+        m4.metric("> 180 dias", f"{len(mais180)} lin", help=f"{_fmt(mais180['quantidade_efetiva'].sum())} unidades")
+
+        ultima = ok["data_devolucao"].dropna()
+        ultima = ultima[ultima <= hoje]
+        if not ultima.empty:
+            desde = (ultima.max() + pd.offsets.MonthBegin(1)).normalize()
+            saiu = cons.loc[cons["pedido_envio"] >= desde, "quantidade_efetiva"].sum()
+            st.error(
+                f"🔴 Última devolução de consumível com baixa: **{ultima.max().strftime('%m/%Y')}**. "
+                f"Desde {desde.strftime('%m/%Y')} saíram **{_fmt(saiu)} unidades** e nenhuma voltou com baixa."
+            )
+
+        saida = _por_mes(cons["pedido_envio"], cons["quantidade_efetiva"])
+        volta = _por_mes(ok["data_devolucao"].where(ok["data_devolucao"] <= hoje), ok["quantidade_efetiva"])
+        abertos_mes = _por_mes(aberto["pedido_envio"], aberto["quantidade_efetiva"])
+        meses = sorted(set(saida.index) | set(volta.index))
+        fig = _grafico_fluxo(
+            meses, [saida.get(m, 0) for m in meses], [volta.get(m, 0) for m in meses],
+            pd.Series([abertos_mes.get(m, 0) for m in meses]).cumsum().tolist(),
+            "Retirado do estoque FAB", "Devolvido com baixa", "Em aberto (acumulado, por mês de envio)",
+            CINZA, STATUS["good"],
+        )
+        st.plotly_chart(fig, width="stretch")
+
+        idade = pd.DataFrame([
+            {"Tempo desde o envio": nome,
+             "Linhas": int(((aberto["dias"] >= a) & (aberto["dias"] <= b)).sum()),
+             "Unidades": int(aberto.loc[(aberto["dias"] >= a) & (aberto["dias"] <= b), "quantidade_efetiva"].sum())}
+            for nome, a, b in FAIXAS_IDADE
+        ])
+        st.caption("Consumíveis em aberto por tempo desde o envio")
+        st.dataframe(idade, hide_index=True, width="stretch")
+
+    with col_r:
+        st.markdown("**Reparáveis — só controle (sem baixa)**")
+        rep["classe"] = rep.apply(_classe_reparavel, axis=1)
+        q = rep.groupby("classe")["quantidade_efetiva"].sum()
+        n1, n2, n3, n4 = st.columns(4)
+        n1.metric("Retirado (un)", _fmt(rep["quantidade_efetiva"].sum()), help=f"{len(rep)} linhas")
+        n2.metric("Devolvido (computado)", _fmt(q.get("Devolvido (computado)", 0)))
+        n3.metric("Informada s/ comprovação", _fmt(q.get("Informada, sem comprovação", 0) + q.get("Informada, não analisada", 0)))
+        n4.metric("Sem devolução", _fmt(q.get("Sem devolução", 0)))
+
+        devolvidos = rep[rep["classe"] == "Devolvido (computado)"]
+        abertos_r = rep[rep["classe"] != "Devolvido (computado)"].copy()
+        ult_r = devolvidos["data_devolucao"].dropna()
+        ult_r = ult_r[ult_r <= hoje]
+        if not ult_r.empty:
+            desde_r = (ult_r.max() + pd.offsets.MonthBegin(1)).normalize()
+            saiu_r = rep.loc[rep["pedido_envio"] >= desde_r, "quantidade_efetiva"].sum()
+            st.warning(
+                f"Última devolução de reparável computada: **{ult_r.max().strftime('%m/%Y')}**. "
+                f"Desde {desde_r.strftime('%m/%Y')} saíram **{_fmt(saiu_r)} unidades**."
+            )
+        saida_r = _por_mes(rep["pedido_envio"], rep["quantidade_efetiva"])
+        volta_r = _por_mes(devolvidos["data_devolucao"].where(devolvidos["data_devolucao"] <= hoje),
+                           devolvidos["quantidade_efetiva"])
+        abertos_mes_r = _por_mes(abertos_r["pedido_envio"], abertos_r["quantidade_efetiva"])
+        meses_r = sorted(set(saida_r.index) | set(volta_r.index))
+        fig = _grafico_fluxo(
+            meses_r, [saida_r.get(m, 0) for m in meses_r], [volta_r.get(m, 0) for m in meses_r],
+            pd.Series([abertos_mes_r.get(m, 0) for m in meses_r]).cumsum().tolist(),
+            "Retirado do estoque FAB", "Devolvido (computado)", "Sem devolução computada (acumulado)",
+            AMBER, CATEGORICA[2],
+        )
+        st.plotly_chart(fig, width="stretch")
+
+        antigos = abertos_r[abertos_r["pedido_envio"] < CORTE_REPARAVEIS_ANTIGOS].sort_values("pedido_envio")
+        with st.expander(f"Reparáveis enviados antes de 01/07/2026 ainda em aberto ({len(antigos)} linhas, "
+                         f"{_fmt(antigos['quantidade_efetiva'].sum())} un) — prazo pedido à empresa"):
+            tabela = antigos[["numero_ordem", "part_number", "descricao", "categoria", "quantidade_efetiva",
+                              "pedido_envio", "anv", "destino", "classe", "numero_rc"]].copy()
+            tabela["pedido_envio"] = tabela["pedido_envio"].dt.strftime("%d/%m/%Y")
+            st.dataframe(tabela.rename(columns={
+                "numero_ordem": "Nº", "part_number": "PN", "descricao": "Descrição", "categoria": "CAT",
+                "quantidade_efetiva": "Qtd", "pedido_envio": "Envio", "anv": "ANV", "destino": "Destino",
+                "classe": "Situação", "numero_rc": "Recibo informado",
+            }), hide_index=True, width="stretch", height=min(35 * (len(tabela) + 1) + 3, 420))
+
+
 def render(dados):
     if data_global.mostrar_snapshot_se_necessario(dados, "devolucoes"):
         return
@@ -255,6 +418,9 @@ def render(dados):
                 tabela_aguardando.rename(columns=nomes_aguardando), hide_index=True, width="stretch",
                 height=min(35 * (len(tabela_aguardando) + 1) + 3, 400),
             )
+
+    st.divider()
+    _secao_consumiveis_reparaveis(df)
 
     st.divider()
     historico = dados.get("historico_devolucoes")
