@@ -1,9 +1,9 @@
 {
   "emergencias": {
-    "remote_modified_time": "2026-12-04T12:37:34.251Z",
-    "local_updated_at": "2026-12-04T09:40:51.089489-03:00",
+    "remote_modified_time": "2026-12-04T15:10:34.012Z",
+    "local_updated_at": "2026-12-04T16:41:10.430230-03:00",
     "status": "atualizado",
-    "record_count": 25,
+    "record_count": 32,
     "last_error": null
   },
   "pagamentos": {
