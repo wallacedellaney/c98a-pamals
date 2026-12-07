@@ -371,8 +371,8 @@ matricula,dia,fim_de_semana,projetado,montada
 2728,29,False,True,1
 2728,30,False,True,1
 2728,31,False,True,1
-2729,1,False,False,0
-2729,2,False,False,0
+2729,1,False,False,1
+2729,2,False,False,1
 2729,3,False,False,0
 2729,4,False,False,0
 2729,5,True,False,0
