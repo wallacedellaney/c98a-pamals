@@ -12,7 +12,7 @@ deste script e salvo em 01_Bases_Originais/Prazo_Emergencias_C98/.
 """
 
 import warnings
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import openpyxl
 import pandas as pd
@@ -248,6 +248,11 @@ def atualizar_do_drive():
         import calcular_computo_mensal
         hoje = horario.hoje_br()
         calcular_computo_mensal.calcular_mes(hoje.year, hoje.month)
+        # Até o dia 10, recalcula também o mês anterior (fechamento e RMA),
+        # para refletir correções do fiscal na planilha (Wallace, 07/12/2026).
+        if hoje.day <= 10:
+            anterior = hoje.replace(day=1) - timedelta(days=1)
+            calcular_computo_mensal.calcular_mes(anterior.year, anterior.month, hoje=hoje)
         estado.atualizar_estado(
             ESTADO_ATUALIZACOES, "emergencias",
             remote_modified_time=metadados["modifiedTime"],

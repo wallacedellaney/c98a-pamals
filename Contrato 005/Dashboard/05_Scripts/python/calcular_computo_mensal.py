@@ -158,6 +158,75 @@ def _gerada_para_outra_aeronave(observacao, matricula):
     return destino is not None and destino.group(1) != str(matricula)
 
 
+
+# Suspensão parcial e transferência de matrícula (Wallace, 07/12/2026).
+# Caso real: mola 685260012993, aberta para o FAB 2722 e transferida para o
+# FAB 2729 em 26/11/2026; negativação suspensa de 10/11/26 a 02/12/26 porque
+# o core foi enviado pela FAB no conjunto montado. O fiscal registra na
+# observação (coluna U) frases com este formato:
+#   "aberta para o FAB 2722 e, em 26/11/26, transferida para o FAB 2729"
+#   "a negativação por esta emergência fica suspensa de 10/11/26 a 02/12/26"
+# Até a data da transferência negativa a matrícula de origem; dali em diante,
+# a de destino (a que está na planilha). Dias suspensos não negativam.
+_DATA_OBS = r"(\d{1,2}/\d{1,2}/\d{2,4})"
+
+
+def _data_obs(texto):
+    dia, mes, ano = (int(x) for x in texto.split("/"))
+    return date(ano + 2000 if ano < 100 else ano, mes, dia)
+
+
+def _suspensoes_negativacao(observacao):
+    if pd.isna(observacao):
+        return []
+    achados = re.findall(
+        r"negativa[çc][ãa]o(?:\s+por\s+esta\s+emerg[êe]ncia)?\s+fica\s+suspensa\s+de\s+"
+        + _DATA_OBS + r"\s+a\s+" + _DATA_OBS,
+        str(observacao), re.IGNORECASE,
+    )
+    return [(_data_obs(a), _data_obs(b)) for a, b in achados]
+
+
+def _transferencia_matricula(observacao, matricula):
+    """Devolve (matrícula de origem, data da transferência) quando a
+    observação registra a transferência para a matrícula atual."""
+    if pd.isna(observacao):
+        return None
+    achado = re.search(
+        r"aberta\s+para\s+o\s+FAB\s+(27\d{2})\s+e,?\s+em\s+" + _DATA_OBS
+        + r",?\s+transferida\s+para\s+o\s+FAB\s+(27\d{2})",
+        str(observacao), re.IGNORECASE,
+    )
+    if achado is None or achado.group(3) != str(matricula) or achado.group(1) == str(matricula):
+        return None
+    return achado.group(1), _data_obs(achado.group(2))
+
+
+def _segmentos_emergencias(emergencias):
+    """Uma linha por trecho de matrícula, com os limites e as suspensões."""
+    linhas = []
+    for _, row in emergencias.iterrows():
+        obs = row.get("obs_coordenadoria_fiscal")
+        suspensoes = _suspensoes_negativacao(obs)
+        transf = _transferencia_matricula(obs, row["matricula_aeronave"])
+        trechos = [(row["matricula_aeronave"], None, None)]
+        if transf:
+            origem, data_transf = transf
+            trechos = [(origem, None, data_transf - timedelta(days=1)),
+                       (row["matricula_aeronave"], data_transf, None)]
+        for matricula, ini, fim in trechos:
+            nova = row.copy()
+            nova["matricula_aeronave"] = matricula
+            nova["_trecho_ini"] = ini
+            nova["_trecho_fim"] = fim
+            nova["_suspensoes"] = suspensoes
+            linhas.append(nova)
+    return linhas
+
+
+def _suspenso(periodo, data_dia):
+    return any(ini <= data_dia <= fim for ini, fim in periodo.get("suspensoes", []))
+
 def _classificar_aeronaves():
     """Retorna (aeronaves_pontuadas, aeronaves_fora_listadas) a partir do
     RAC — mesma classificação usada na tela RAC."""
@@ -192,7 +261,7 @@ def calcular_mes(ano, mes, hoje=None):
     periodos = []
     periodos_projecao = []
 
-    for _, row in emergencias.iterrows():
+    for row in _segmentos_emergencias(emergencias):
         matricula = row["matricula_aeronave"]
         if matricula not in pontuadas:
             continue  # só aeronaves dentro do contrato entram no cômputo
@@ -274,14 +343,15 @@ def calcular_mes(ano, mes, hoje=None):
         fim_projecao = (
             (data_fim_emergencia - timedelta(days=1)) if data_fim_emergencia else fim_mes
         )
-        inicio_proj = max(inicio_negativacao, primeiro_dia)
-        fim_proj = min(fim_projecao, fim_mes)
+        inicio_proj = max(inicio_negativacao, primeiro_dia, row["_trecho_ini"] or primeiro_dia)
+        fim_proj = min(fim_projecao, fim_mes, row["_trecho_fim"] or fim_mes)
         if inicio_proj <= fim_proj:
             periodos_projecao.append({
                 "matricula": matricula,
                 "numero_emergencia": row["numero_emergencia"],
                 "periodo_no_mes_inicio": inicio_proj,
                 "periodo_no_mes_fim": fim_proj,
+                "suspensoes": row["_suspensoes"],
             })
 
         # No dia do cancelamento/conclusão em si, a aeronave já volta a ser
@@ -292,8 +362,8 @@ def calcular_mes(ano, mes, hoje=None):
             else date(ano, mes, ultimo_dia_calculado)
         )
 
-        inicio_efetivo = max(inicio_negativacao, primeiro_dia)
-        fim_efetivo = min(fim_negativacao, date(ano, mes, ultimo_dia_calculado))
+        inicio_efetivo = max(inicio_negativacao, primeiro_dia, row["_trecho_ini"] or primeiro_dia)
+        fim_efetivo = min(fim_negativacao, date(ano, mes, ultimo_dia_calculado), row["_trecho_fim"] or fim_mes)
 
         if inicio_efetivo > fim_efetivo:
             continue
@@ -311,6 +381,7 @@ def calcular_mes(ano, mes, hoje=None):
             "data_cancelamento": data_fim_emergencia,
             "periodo_no_mes_inicio": inicio_efetivo,
             "periodo_no_mes_fim": fim_efetivo,
+            "suspensoes": row["_suspensoes"],
         })
 
     # Mostra o mês inteiro (1 a último dia do mês, igual à planilha oficial)
@@ -324,7 +395,8 @@ def calcular_mes(ano, mes, hoje=None):
                 montada = None
             else:
                 negativada = any(
-                    p["periodo_no_mes_inicio"] <= data_dia <= p["periodo_no_mes_fim"] for p in periodos_aeronave
+                    p["periodo_no_mes_inicio"] <= data_dia <= p["periodo_no_mes_fim"] and not _suspenso(p, data_dia)
+                    for p in periodos_aeronave
                 )
                 montada = 0 if negativada else 1
             linhas_matriz.append({
@@ -334,7 +406,7 @@ def calcular_mes(ano, mes, hoje=None):
             })
 
     df_matriz = pd.DataFrame(linhas_matriz)
-    df_motivos = pd.DataFrame(periodos)
+    df_motivos = pd.DataFrame(periodos).drop(columns=["suspensoes"], errors="ignore")
 
     if not df_matriz.empty:
         media_diaria = df_matriz.dropna(subset=["montada"]).groupby("dia")["montada"].mean() * 100
@@ -357,7 +429,8 @@ def calcular_mes(ano, mes, hoje=None):
                 )
             else:
                 negativada = any(
-                    p["periodo_no_mes_inicio"] <= data_dia <= p["periodo_no_mes_fim"] for p in proj_aeronave
+                    p["periodo_no_mes_inicio"] <= data_dia <= p["periodo_no_mes_fim"] and not _suspenso(p, data_dia)
+                    for p in proj_aeronave
                 )
                 montada = 0 if negativada else 1
             linhas_projecao.append({
