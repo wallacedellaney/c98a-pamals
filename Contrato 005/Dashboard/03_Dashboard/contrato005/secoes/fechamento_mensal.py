@@ -1056,6 +1056,17 @@ def _computo_mensal(mes_escolhido, previsao=False):
         f"{montadas_hoje} de {len(resumo['aeronaves_pontuadas'])}" if montadas_hoje is not None else "—",
     )
 
+    excecoes_fiscal = resumo.get("excecoes_fiscal") or []
+    if excecoes_fiscal:
+        titulo = (
+            "**Única exceção por decisão do Fiscal neste mês**"
+            if len(excecoes_fiscal) == 1 else f"**{len(excecoes_fiscal)} exceções por decisão do Fiscal neste mês**"
+        )
+        st.info(
+            titulo + " (registrada na observação da planilha de emergências; as demais emergências seguem a regra geral):\n\n"
+            + "\n".join(f"- {e}" for e in excecoes_fiscal)
+        )
+
     if resumo["inconsistencias"]:
         with st.expander(f"⚠️ {len(resumo['inconsistencias'])} inconsistência(s) — revisar manualmente", expanded=True):
             for i in resumo["inconsistencias"]:

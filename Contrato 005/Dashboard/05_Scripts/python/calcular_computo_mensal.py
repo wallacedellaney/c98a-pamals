@@ -224,6 +224,29 @@ def _segmentos_emergencias(emergencias):
     return linhas
 
 
+def _excecoes_do_fiscal(emergencias, primeiro_dia, fim_mes):
+    """Lista, para a página do Fechamento Mensal, as emergências com
+    transferência de matrícula ou suspensão parcial no mês. Hoje é uma única
+    exceção (mola 685260012993, decisão do Fiscal em 07/12/2026); qualquer
+    outra que aparecer aqui foi registrada pelo fiscal na coluna U."""
+    excecoes = []
+    for _, row in emergencias.iterrows():
+        obs = row.get("obs_coordenadoria_fiscal")
+        susp = [(a, b) for a, b in _suspensoes_negativacao(obs) if a <= fim_mes and b >= primeiro_dia]
+        transf = _transferencia_matricula(obs, row["matricula_aeronave"])
+        if not susp and not transf:
+            continue
+        partes = [f"Emergência {row['numero_emergencia']}"]
+        if transf:
+            partes.append(f"FAB {transf[0]} até {transf[1] - timedelta(days=1):%d/%m/%Y}, FAB {row['matricula_aeronave']} a partir de {transf[1]:%d/%m/%Y}")
+        else:
+            partes.append(f"FAB {row['matricula_aeronave']}")
+        for a, b in susp:
+            partes.append(f"negativação suspensa de {a:%d/%m/%Y} a {b:%d/%m/%Y} por decisão do Fiscal")
+        excecoes.append(" — ".join(partes))
+    return excecoes
+
+
 def _suspenso(periodo, data_dia):
     return any(ini <= data_dia <= fim for ini, fim in periodo.get("suspensoes", []))
 
@@ -260,6 +283,7 @@ def calcular_mes(ano, mes, hoje=None):
     inconsistencias = []
     periodos = []
     periodos_projecao = []
+    excecoes = _excecoes_do_fiscal(emergencias, primeiro_dia, fim_mes)
 
     for row in _segmentos_emergencias(emergencias):
         matricula = row["matricula_aeronave"]
@@ -455,6 +479,7 @@ def calcular_mes(ano, mes, hoje=None):
         "mmam_previa": mmam_previa,
         "mmam_projetada": mmam_projetada,
         "inconsistencias": inconsistencias,
+        "excecoes_fiscal": excecoes,
     }
 
     PASTA_COMPUTO.mkdir(parents=True, exist_ok=True)

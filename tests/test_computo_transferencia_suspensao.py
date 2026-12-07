@@ -34,6 +34,7 @@ class TransferenciaSuspensaoTest(unittest.TestCase):
              patch.object(computo, 'PASTA_COMPUTO', pasta), \
              patch.object(computo, '_classificar_aeronaves', return_value=(['2722', '2729'], [])):
             matriz, motivos, resumo = computo.calcular_mes(ano, mes, hoje=hoje)
+        self.resumo = resumo
         return matriz
 
     def dias_zerados(self, matriz, mat):
@@ -49,6 +50,14 @@ class TransferenciaSuspensaoTest(unittest.TestCase):
         m = self.calcular(OBS_MOLA, 2026, 12, date(2026, 12, 7))
         self.assertEqual(self.dias_zerados(m, '2729'), [3, 4, 5, 6, 7])
         self.assertEqual(self.dias_zerados(m, '2722'), [])
+
+    def test_excecao_aparece_no_resumo(self):
+        self.calcular(OBS_MOLA, 2026, 11, date(2026, 12, 7))
+        self.assertEqual(len(self.resumo['excecoes_fiscal']), 1)
+        texto = self.resumo['excecoes_fiscal'][0]
+        self.assertIn('685260012993', texto)
+        self.assertIn('FAB 2722 até 25/11/2026', texto)
+        self.assertIn('suspensa de 10/11/2026 a 02/12/2026', texto)
 
     def test_sem_frases_negativa_a_matricula_da_planilha_o_mes_todo(self):
         m = self.calcular('Sem observação especial.', 2026, 11, date(2026, 12, 7))
