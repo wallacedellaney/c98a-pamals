@@ -14,10 +14,10 @@
     "last_error": null
   },
   "vencimentos_tmot": {
-    "remote_modified_time": "2026-12-07T14:28:46.234Z",
-    "local_updated_at": "2026-12-07T21:28:05.878124-03:00",
+    "remote_modified_time": "2026-12-08T17:17:29.702Z",
+    "local_updated_at": "2026-12-08T19:19:02.940496-03:00",
     "status": "atualizado",
-    "record_count": 169,
+    "record_count": 166,
     "last_error": null
   },
   "motores": {
