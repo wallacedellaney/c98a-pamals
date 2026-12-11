@@ -127,7 +127,13 @@ def carregar_tpjl_extras():
     solicitacoes = _ler_excel(str(caminho), mtime, sheet_name="Solicitacoes")
     solicitacoes["data_criacao"] = pd.to_datetime(solicitacoes["data_criacao"], errors="coerce")
     solicitacoes["ultima_atualizacao"] = pd.to_datetime(solicitacoes["ultima_atualizacao"], errors="coerce")
-    dados = {"consumo": consumo, "estoque": estoque, "solicitacoes": solicitacoes}
+    dados = {"consumo": consumo, "estoque": estoque, "solicitacoes": solicitacoes, "meta": {}}
+    # Aba "Meta" (desde 12/2026): arquivo, "Obtido em" e período de cada relatório.
+    try:
+        meta = _ler_excel(str(caminho), mtime, sheet_name="Meta").fillna("")
+        dados["meta"] = {str(l["fonte"]): {k: str(v) for k, v in l.items()} for l in meta.to_dict("records")}
+    except Exception:
+        pass
     return dados, mtime
 
 

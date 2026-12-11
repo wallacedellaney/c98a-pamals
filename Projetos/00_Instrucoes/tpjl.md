@@ -120,6 +120,38 @@ abas a mais depois de "Comparativo": **Consumo**, **Estoque**,
 **Solicitações**. Cada uma com seu próprio botão "Atualizar" (mesmo padrão
 das outras fontes — sem "atualizar tudo").
 
+### Relatórios novos do SILOMS (2026-12-11)
+
+Pedido do Wallace: "quero só as coisas atualizadas, que foi a última lá em
+novembro, que eu vou atualizar direto". Desde 18/11/2026 os relatórios vêm do
+SILOMS novo, com outro nome e outras colunas, e o site seguia mostrando os de
+13/07. Agora:
+
+- **Nome:** `relatorio-siloms-consumption-AAAAMMDD-HHMMSS.xlsx`,
+  `relatorio-siloms-stock-…`; o antigo `relatorio_<tipo>_*.xlsx` continua
+  aceito. Na pasta Solicitações vale qualquer `relatorio-siloms*`.
+- **Arquivo usado:** sempre o mais recente da pasta, **subpastas incluídas**
+  (o consumo de 18/11 está na subpasta "JAN-NOV"). Só esse arquivo: o site não
+  junta com relatórios anteriores (consumo mostra só o período do arquivo).
+- **Formato novo:** 3 linhas de cabeçalho ("Relatório SILOMS — …",
+  "Filtros", "Obtido em" em UTC) e depois a tabela. O cabeçalho é achado pelo
+  conteúdo (linha com "Projeto" e "PN"), não por posição.
+  - Consumo: Projeto, PN, CFF, Nomenclatura, **Unidade**, Competência
+    (AAAA-MM), Consumo.
+  - Estoque: Projeto, PN, CFF, Nomenclatura, Unidade, Setor, **Tipo de saldo**
+    (Utilizável/Reparável), Quantidade. TSAU = utilizável, disponível; TSAM =
+    estoque de reparo; TSAU2/ESUP etc. a confirmar (regra do Wallace).
+- **Categoria:** o formato novo não traz. Vem da RAC (aba Pns, oficial) e, para
+  os demais PNs, de `02_Dados_Tratados/categorias_pn_tpjl.csv` (gravado a
+  partir dos relatórios de 07/2026). Sem nenhuma das duas: "Sem categoria".
+- **Aba "Meta"** do `base_tpjl_extras.xlsx`: arquivo, "Obtido em" (horário de
+  Brasília), filtros e período de cada relatório. A página mostra essa linha
+  sob cada título e avisa quando o relatório tem mais de 30 dias.
+- Se o relatório novo de uma fonte não puder ser lido, ela fica com a versão
+  anterior já tratada (aviso na página) e as outras seguem.
+- Solicitações: em 11/12/2026 a pasta só tinha o relatório de 13/07/2026 (a
+  "Planilha nova" de 08/09 é outra coisa e é ignorada).
+
 ### Fontes (pasta Drive "Planilhas TPLJ", 3 subpastas)
 
 - **Consumo** — `relatorio_consumo_*.xlsx`, subpasta `1ERwy2djU0nvp4yzH-PG6PLFagfPt-B6N`.

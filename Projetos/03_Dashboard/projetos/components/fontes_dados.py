@@ -40,9 +40,9 @@ FONTES = [
     },
     {
         "Informação": "TPJL — Consumo / Estoque / Solicitações",
-        "De onde vem": '3 arquivos na pasta Drive "Planilhas TPLJ"',
-        "Como é atualizado": "Botão no site (ainda sem compartilhamento configurado com a conta de serviço — busca real pendente)",
-        "Frequência": "Manual, por enquanto",
+        "De onde vem": 'Relatórios SILOMS (Consumo, Estoque, Solicitações) nas 3 pastas de "Planilhas TPLJ" — sempre o arquivo mais recente de cada pasta, subpastas incluídas',
+        "Como é atualizado": "Busca automática no Drive + reprocessa",
+        "Frequência": "A cada 2h, seg-sex 8h-20h",
         "_chave": "tpjl_extras_atualizado_em",
     },
 ]

@@ -60,16 +60,19 @@ FONTES_EXTRAS = {
     "consumo": {
         "drive_folder_id": "1ERwy2djU0nvp4yzH-PG6PLFagfPt-B6N",
         "planilha": "relatorio_consumo",
+        "prefixos": ["relatorio-siloms-consumption", "relatorio-siloms-consumo", "relatorio_consumo"],
         "aba": "Relatório",
     },
     "estoque": {
         "drive_folder_id": "1bW2czO8BixxvW5DTpH_gtvSpf-0R5qGy",
         "planilha": "relatorio_estoque",
+        "prefixos": ["relatorio-siloms-stock", "relatorio-siloms-estoque", "relatorio_estoque"],
         "aba": "Relatório",
     },
     "solicitacoes": {
         "drive_folder_id": "1Tn9OxLm2NBG8UD3If44I4QqgtBpAw0ht",
         "planilha": "relatorio_solicitacoes",
+        "prefixos": ["relatorio-siloms", "relatorio_solicitacoes"],
         "aba": "Relatório",
     },
 }

@@ -58,6 +58,47 @@ def _agrupado_top_n(df, coluna_grupo, coluna_valor, n=10, agregacao="sum"):
     return agrupado.reset_index(name=coluna_valor)
 
 
+DIAS_RELATORIO_ANTIGO = 30
+PASTA_FONTE = {"consumo": "Consumo", "estoque": "Estoque", "solicitacoes": "Solicitações"}
+
+
+def _data_relatorio(meta):
+    """Data/hora do relatório: "Obtido em" (já em horário de Brasília) ou,
+    no formato antigo, a data em que o arquivo foi posto no Drive."""
+    if meta.get("obtido_em"):
+        return pd.to_datetime(meta["obtido_em"], format="%d/%m/%Y %H:%M", errors="coerce")
+    if meta.get("drive_modificado"):
+        ts = pd.to_datetime(meta["drive_modificado"], errors="coerce", utc=True)
+        if pd.notna(ts):
+            return ts.tz_convert("America/Sao_Paulo").tz_localize(None)
+    return pd.NaT
+
+
+def _linha_relatorio(meta, chave):
+    """Uma linha sob o título: de quando é o relatório, o período e o arquivo.
+    Relatório com mais de 30 dias ganha aviso para subir um novo."""
+    if not meta:
+        st.caption(f'Fonte: relatório "{PASTA_FONTE[chave]}" da pasta Drive "Planilhas TPLJ".')
+        return
+    data = _data_relatorio(meta)
+    partes = []
+    if pd.notna(data):
+        rotulo = "Relatório SILOMS obtido em" if meta.get("obtido_em") else "Relatório posto no Drive em"
+        partes.append(f"{rotulo} **{data:%d/%m/%Y %H:%M}**")
+    if meta.get("periodo"):
+        partes.append(f"período {meta['periodo']}")
+    if meta.get("arquivo"):
+        partes.append(f"arquivo `{meta['arquivo']}`")
+    st.caption(" · ".join(partes) + f' — pasta "{PASTA_FONTE[chave]}" de "Planilhas TPLJ" (o site usa sempre o arquivo mais recente).')
+    if meta.get("erro"):
+        st.warning(f"O relatório mais novo da pasta não pôde ser lido ({meta['erro']}); continua valendo o anterior.")
+    if pd.notna(data) and (pd.Timestamp.now() - data).days > DIAS_RELATORIO_ANTIGO:
+        st.warning(
+            f"Este relatório é de {data:%d/%m/%Y} ({(pd.Timestamp.now() - data).days} dias). "
+            f'Para atualizar, suba o relatório novo do SILOMS na pasta "{PASTA_FONTE[chave]}" de "Planilhas TPLJ".'
+        )
+
+
 def _cabecalho_fonte(titulo, estado_atual, key_sufixo):
     col_titulo, col_botao = st.columns([4, 1])
     with col_titulo:
@@ -68,9 +109,9 @@ def _cabecalho_fonte(titulo, estado_atual, key_sufixo):
         botao_atualizar("Consumo/Estoque/Solicitações", _atualizar, key=f"tpjl_extras_atualizar_{key_sufixo}")
 
 
-def _secao_consumo(df, estado_atual):
+def _secao_consumo(df, estado_atual, meta=None):
     _cabecalho_fonte("Consumo — histórico mensal (Projeto U8)", estado_atual, "consumo")
-    st.caption('Fonte: relatório "Consumo" da pasta Drive "Planilhas TPLJ".')
+    _linha_relatorio(meta or {}, "consumo")
 
     if df is None or df.empty:
         st.info('Ainda não foi carregado — clique em "Atualizar" acima.')
@@ -90,18 +131,26 @@ def _secao_consumo(df, estado_atual):
         cartao_indicador("Período coberto", texto_periodo, None, "neutro"),
     ])
 
+    tem_unidade = "unidade" in df.columns and df["unidade"].notna().any()
     st.markdown('<div class="pj-titulo-secao">Filtros</div>', unsafe_allow_html=True)
-    c1, c2, c3, c4 = st.columns(4)
+    colunas_filtro = st.columns(5 if tem_unidade else 4)
+    c1, c2, c3, c4 = colunas_filtro[:4]
     with c1:
         anos_f = st.multiselect("Ano", sorted(df["ano"].dropna().unique(), reverse=True), key="tpjl_consumo_f_ano")
     with c2:
         meses_f = st.multiselect("Mês", sorted(df["mes"].dropna().unique()), key="tpjl_consumo_f_mes")
     with c3:
         categorias_f = st.multiselect("Categoria", sorted(df["categoria"].dropna().unique()), key="tpjl_consumo_f_categoria")
+    unidades_f = []
+    if tem_unidade:
+        with colunas_filtro[4]:
+            unidades_f = st.multiselect("Unidade", sorted(df["unidade"].dropna().unique(), key=str), key="tpjl_consumo_f_unidade")
     with c4:
         busca = st.text_input("🔎 Busca (PN, Descrição)", key="tpjl_consumo_f_busca")
 
     filtrado = df.copy()
+    if unidades_f:
+        filtrado = filtrado[filtrado["unidade"].isin(unidades_f)]
     if anos_f:
         filtrado = filtrado[filtrado["ano"].isin(anos_f)]
     if meses_f:
@@ -122,9 +171,17 @@ def _secao_consumo(df, estado_atual):
 
     col1, col2 = st.columns(2)
     with col1:
-        st.caption("Quantidade consumida por ano")
-        por_ano = filtrado.groupby("ano")["qtd_consumo"].sum().reset_index()
-        fig = px.bar(por_ano, x="ano", y="qtd_consumo", color_discrete_sequence=[AMBER])
+        if filtrado["ano"].nunique() == 1:
+            # Relatório de um ano só (SILOMS jan-nov/2026): por mês, que por ano viraria uma barra.
+            st.caption("Quantidade consumida por mês")
+            por_ano = filtrado.groupby(["ano", "mes"])["qtd_consumo"].sum().reset_index()
+            por_ano["rotulo"] = por_ano.apply(lambda l: f"{int(l['mes']):02d}/{int(l['ano'])}", axis=1)
+            fig = px.bar(por_ano, x="rotulo", y="qtd_consumo", color_discrete_sequence=[AMBER])
+            fig.update_xaxes(type="category")
+        else:
+            st.caption("Quantidade consumida por ano")
+            por_ano = filtrado.groupby("ano")["qtd_consumo"].sum().reset_index()
+            fig = px.bar(por_ano, x="ano", y="qtd_consumo", color_discrete_sequence=[AMBER])
         _rotular(fig, por_ano["qtd_consumo"])
         fig.update_layout(xaxis_title="", yaxis_title="", xaxis={"type": "category"})
         layout_grafico(fig, altura=340)
@@ -154,17 +211,21 @@ def _secao_consumo(df, estado_atual):
     st.markdown('<div class="pj-titulo-secao">Tabela — Consumo</div>', unsafe_allow_html=True)
     nomes = {
         "pn": "PN", "cff": "CFF", "descricao": "Descrição", "categoria": "Categoria",
-        "mes": "Mês", "ano": "Ano", "qtd_consumo": "Qtd Consumo",
+        "unidade": "Unidade", "mes": "Mês", "ano": "Ano", "qtd_consumo": "Qtd Consumo",
     }
+    if not tem_unidade:
+        nomes.pop("unidade")
     tabela = filtrado[list(nomes.keys())].rename(columns=nomes).sort_values(["Ano", "Mês"], ascending=False)
     st.dataframe(tabela, hide_index=True, width="stretch", height=420)
     csv = tabela.to_csv(index=False).encode("utf-8")
     st.download_button("⬇️ Exportar (CSV)", csv, file_name="tpjl_consumo.csv", mime="text/csv", key="tpjl_consumo_csv")
 
 
-def _secao_estoque(df, estado_atual):
+def _secao_estoque(df, estado_atual, meta=None):
     _cabecalho_fonte("Estoque — situação atual (Projeto U8)", estado_atual, "estoque")
-    st.caption('Fonte: relatório "Estoque" da pasta Drive "Planilhas TPLJ".')
+    _linha_relatorio(meta or {}, "estoque")
+    st.caption("TSAU = utilizável, disponível · TSAM = estoque de reparo (não disponível) · "
+               "TSAU2, ESUP e demais setores: a confirmar.")
 
     if df is None or df.empty:
         st.info('Ainda não foi carregado — clique em "Atualizar" acima.')
@@ -175,15 +236,25 @@ def _secao_estoque(df, estado_atual):
     pns_distintos = df["pn"].nunique()
     unidades_distintas = df["unidade"].nunique()
 
-    grade_indicadores([
+    cartoes = [
         cartao_indicador("Itens em estoque (linhas)", _num(total_linhas), None, "primary"),
         cartao_indicador("Quantidade total em estoque", _num(qtd_total), None, "primary"),
         cartao_indicador("Part Numbers distintos", _num(pns_distintos), None, "info"),
         cartao_indicador("Unidades/bases distintas", _num(unidades_distintas), None, "neutro"),
-    ])
+    ]
+    tem_tipo = "tipo_saldo" in df.columns and df["tipo_saldo"].notna().any()
+    if tem_tipo:
+        tsau = df[(df["setor"] == "TSAU") & (df["tipo_saldo"] == "Utilizável")]["qtd_estoque"].sum()
+        cartoes.insert(2, cartao_indicador("Utilizável no TSAU (disponível)", _num(tsau), None, "good"))
+    grade_indicadores(cartoes)
 
     st.markdown('<div class="pj-titulo-secao">Filtros</div>', unsafe_allow_html=True)
-    c1, c2, c3, c4 = st.columns(4)
+    colunas_filtro = st.columns(5 if tem_tipo else 4)
+    c1, c2, c3, c4 = colunas_filtro[:4]
+    tipos_f = []
+    if tem_tipo:
+        with colunas_filtro[4]:
+            tipos_f = st.multiselect("Tipo de saldo", sorted(df["tipo_saldo"].dropna().unique(), key=str), key="tpjl_estoque_f_tipo")
     with c1:
         unidades_f = st.multiselect("Unidade", sorted(df["unidade"].dropna().unique(), key=str), key="tpjl_estoque_f_unidade")
     with c2:
@@ -194,6 +265,8 @@ def _secao_estoque(df, estado_atual):
         busca = st.text_input("🔎 Busca (PN, Descrição)", key="tpjl_estoque_f_busca")
 
     filtrado = df.copy()
+    if tipos_f:
+        filtrado = filtrado[filtrado["tipo_saldo"].isin(tipos_f)]
     if unidades_f:
         filtrado = filtrado[filtrado["unidade"].isin(unidades_f)]
     if setores_f:
@@ -247,17 +320,19 @@ def _secao_estoque(df, estado_atual):
     st.markdown('<div class="pj-titulo-secao">Tabela — Estoque</div>', unsafe_allow_html=True)
     nomes = {
         "pn": "PN", "cff": "CFF", "descricao": "Descrição", "categoria": "Categoria",
-        "setor": "Setor", "unidade": "Unidade", "qtd_estoque": "Qtd em Estoque",
+        "setor": "Setor", "tipo_saldo": "Tipo de saldo", "unidade": "Unidade", "qtd_estoque": "Qtd em Estoque",
     }
+    if not tem_tipo:
+        nomes.pop("tipo_saldo")
     tabela = filtrado[list(nomes.keys())].rename(columns=nomes).sort_values("Qtd em Estoque", ascending=False)
     st.dataframe(tabela, hide_index=True, width="stretch", height=420)
     csv = tabela.to_csv(index=False).encode("utf-8")
     st.download_button("⬇️ Exportar (CSV)", csv, file_name="tpjl_estoque.csv", mime="text/csv", key="tpjl_estoque_csv")
 
 
-def _secao_solicitacoes(df, estado_atual, historico=None):
+def _secao_solicitacoes(df, estado_atual, historico=None, meta=None):
     _cabecalho_fonte("Solicitações — log de pedidos (Projeto U8)", estado_atual, "solicitacoes")
-    st.caption('Fonte: relatório "Solicitações" da pasta Drive "Planilhas TPLJ".')
+    _linha_relatorio(meta or {}, "solicitacoes")
 
     if df is None or df.empty:
         st.info('Ainda não foi carregado — clique em "Atualizar" acima.')
@@ -378,14 +453,18 @@ def _secao_solicitacoes(df, estado_atual, historico=None):
     )
 
 
+def _meta(extras, chave):
+    return (extras.get("meta") or {}).get(chave) or {}
+
+
 def render_consumo(dados):
     extras = dados.get("tpjl_extras") or {}
-    _secao_consumo(extras.get("consumo"), dados.get("tpjl_extras_estado", {}))
+    _secao_consumo(extras.get("consumo"), dados.get("tpjl_extras_estado", {}), meta=_meta(extras, "consumo"))
 
 
 def render_estoque(dados):
     extras = dados.get("tpjl_extras") or {}
-    _secao_estoque(extras.get("estoque"), dados.get("tpjl_extras_estado", {}))
+    _secao_estoque(extras.get("estoque"), dados.get("tpjl_extras_estado", {}), meta=_meta(extras, "estoque"))
 
 
 def render_solicitacoes(dados):
@@ -393,4 +472,5 @@ def render_solicitacoes(dados):
     _secao_solicitacoes(
         extras.get("solicitacoes"), dados.get("tpjl_extras_estado", {}),
         historico=dados.get("tpjl_extras_historico_solicitacoes"),
+        meta=_meta(extras, "solicitacoes"),
     )
