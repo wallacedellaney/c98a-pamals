@@ -1,9 +1,9 @@
 {
   "disponibilidade_diaria": {
-    "status": "atualizado",
+    "status": "sem_novidade",
     "last_error": null,
     "remote_modified_time": "2026-12-11T12:32:31.843Z",
-    "local_updated_at": "2026-12-11T12:47:10.351277-03:00",
+    "local_updated_at": "2026-12-11T20:42:52.585182-03:00",
     "record_count": 330
   },
   "rac": {
