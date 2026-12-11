@@ -164,3 +164,10 @@ não precisa repetir aqui. No Dashboard Geral, os alertas de Disponibilidade
 Diária e Diagonal de Manutenção também passaram a excluir aeronaves fora
 do contrato (cruzando pela matrícula com o RAC), pro "pontos de atenção"
 ficar consistente em todas as fontes que ele combina.
+
+## Montagem de aeronaves (2026-12-11)
+
+Faixa no topo da tela RAC com as aeronaves que a intenção é montar (2728 e
+2730), percentual só de consumíveis, o que a VEE ONE deve e orçamento. O
+`extrair_rac.py` passou a gerar também `base_rac_complementar.xlsx` (abas Pns e
+Relat. SILOMS). Ver `montagem_aeronaves.md`.

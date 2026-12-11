@@ -67,6 +67,13 @@ FONTES = [
         "_chave": "motores_atualizado_em",
     },
     {
+        "Informação": "Montagem de aeronaves (RAC)",
+        "De onde vem": "RAC (abas Rac, Pns e Relat. SILOMS) + Devoluções do Contrato 005 + configuração do programa (montagem_aeronaves.json)",
+        "Como é atualizado": "Acompanha a RAC e as Devoluções; aeronaves e orçamentos à mão, a pedido do Wallace",
+        "Frequência": "Acompanha as fontes",
+        "_chave": None,
+    },
+    {
         "Informação": "Dashboard Geral",
         "De onde vem": "Combina RAC + Disponibilidade Diária + Vencimentos + Diagonal",
         "Como é atualizado": "Sem fonte própria — acompanha as 4 acima",

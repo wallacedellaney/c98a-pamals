@@ -132,6 +132,61 @@ def extrair():
     return df_aeronaves, df_pendencias, inconsistencias
 
 
+def _normalizar_pn(valor):
+    return str(valor).strip().upper().replace(" ", "")
+
+
+def extrair_complementos():
+    """Montagem de aeronaves (2026-12-11, pedido do Wallace): categoria de
+    cada PN (aba "Pns": C = consumível, R/T = reparável) e as emergências do
+    SILOMS ligadas à RAC (aba "Relat. SILOMS": número, situação, valor
+    unitário em US$). Ver 00_Instrucoes/montagem_aeronaves.md.
+
+    Gera um arquivo À PARTE (base_rac_complementar.xlsx) para não mexer no
+    formato da base_rac_tratada.xlsx que as outras telas já usam."""
+    with pd.ExcelFile(FONTE, engine="openpyxl") as arquivo:
+        abas = {nome: arquivo.parse(nome) for nome in ("Pns", "Relat. SILOMS") if nome in arquivo.sheet_names}
+
+    pns = abas.get("Pns")
+    if pns is None:
+        raise ValueError('aba "Pns" não encontrada')
+    pns = pns.rename(columns=lambda c: str(c).strip())
+    if not {"PN", "Cat"} <= set(pns.columns):
+        raise ValueError(f'aba "Pns" sem as colunas PN/Cat: {list(pns.columns)}')
+    categorias = pns[["PN", "Nomenclatura", "Cat"]].dropna(subset=["PN"]).copy()
+    categorias.columns = ["pn", "nomenclatura", "categoria"]
+    categorias["pn_chave"] = categorias["pn"].map(_normalizar_pn)
+    categorias["categoria"] = categorias["categoria"].astype(str).str.strip().str.upper()
+    categorias = categorias.drop_duplicates("pn_chave")
+
+    siloms = abas.get("Relat. SILOMS")
+    if siloms is None:
+        raise ValueError('aba "Relat. SILOMS" não encontrada')
+    siloms = siloms.rename(columns=lambda c: str(c).strip())
+    mapa = {
+        "MATR": "matricula", "PN": "pn", "NOMENCLATURA": "nomenclatura", "EMERGÊNCIA": "emergencia",
+        "CAT": "categoria", "VALOR_UNIT_US$": "valor_unit_usd", "ST_EMG": "situacao_emergencia",
+        "TPEMG": "tipo_emergencia", "DT_EMG": "data_emergencia", "QT_EMG": "qtd_emergencia",
+        "QT_ATEN": "qtd_atendida", "OBSERVAÇÃO DA EMERGÊNCIA": "observacao",
+    }
+    faltando = [c for c in ("MATR", "PN", "EMERGÊNCIA") if c not in siloms.columns]
+    if faltando:
+        raise ValueError(f'aba "Relat. SILOMS" sem as colunas {faltando}')
+    siloms = siloms[[c for c in mapa if c in siloms.columns]].rename(columns=mapa)
+    siloms = siloms.dropna(subset=["matricula", "pn"]).copy()
+    siloms["matricula"] = pd.to_numeric(siloms["matricula"], errors="coerce").astype("Int64").astype(str)
+    siloms["emergencia"] = siloms["emergencia"].astype(str).str.replace(r"\.0$", "", regex=True)
+    siloms["pn_chave"] = siloms["pn"].map(_normalizar_pn)
+    if "situacao_emergencia" in siloms:
+        # O relatório do SILOMS corta o texto em 15 caracteres.
+        completo = {"Providência tom": "Providência tomada", "Aguardando solu": "Aguardando solução",
+                    "Expedido parcia": "Expedido parcial", "Atendido parcia": "Atendido parcial"}
+        siloms["situacao_emergencia"] = siloms["situacao_emergencia"].replace(completo)
+    if "valor_unit_usd" in siloms:
+        siloms["valor_unit_usd"] = pd.to_numeric(siloms["valor_unit_usd"], errors="coerce")
+    return categorias, siloms
+
+
 def main():
     DADOS_TRATADOS.mkdir(parents=True, exist_ok=True)
     df_aeronaves, df_pendencias, inconsistencias = extrair()
@@ -142,10 +197,25 @@ def main():
             df_aeronaves.to_excel(writer, index=False, sheet_name="Aeronaves")
             df_pendencias.to_excel(writer, index=False, sheet_name="Pendencias")
 
+    # Complementos da Montagem de aeronaves: nunca derrubam a RAC — se a
+    # planilha mudar de formato, fica registrado no log e a tela de
+    # montagem mostra o que der (sem categoria/valor).
+    destino_complementar = DADOS_TRATADOS / "base_rac_complementar.xlsx"
+    gerados = [str(destino)]
+    try:
+        categorias, siloms = extrair_complementos()
+        with caminho_temporario(destino_complementar) as tmp:
+            with pd.ExcelWriter(tmp) as writer:
+                categorias.to_excel(writer, index=False, sheet_name="Categorias")
+                siloms.to_excel(writer, index=False, sheet_name="SILOMS")
+        gerados.append(str(destino_complementar))
+    except Exception as e:  # noqa: BLE001 — complemento opcional
+        inconsistencias.append(f"Complementos da montagem (Pns/Relat. SILOMS) não extraídos: {e}")
+
     registrar_log(
         nome_execucao="extrair_rac",
         arquivos_lidos=[str(FONTE)],
-        arquivos_gerados=[str(destino)],
+        arquivos_gerados=gerados,
         inconsistencias=inconsistencias,
     )
 

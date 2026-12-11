@@ -1,0 +1,149 @@
+{
+ "_leia": "Aeronaves do programa de Montagem (RAC > Montagem de aeronaves). Editado a pedido do Wallace. Ver Coordenadoria/00_Instrucoes/montagem_aeronaves.md. Quando a planilha do Ramon existir, a origem de cada item passa a vir dela.",
+ "atualizado_em": "2026-12-11",
+ "aeronaves": [
+  {
+   "matricula": "2728",
+   "prioridade": 1,
+   "contrato": "Dentro do contrato",
+   "objetivo": "Devolver montada: estava voando no contrato quando acidentou.",
+   "orcamentos": [
+    {
+     "numero": "06/26",
+     "descricao": "Montagem FAB 2728 (Módulo II)",
+     "situacao": "Estimativa — recebido em 16/10/2026, validade vencida em 15/11/2026",
+     "ptax": 5.05,
+     "valor_total_brl": 440315.52,
+     "itens": [
+      {
+       "pn": "AE3663163K0600",
+       "nomenclatura": "HOSE ASSY",
+       "qtd": 2,
+       "valor_unit_usd_empresa": 1543.71,
+       "valor_total_brl": 19489.34
+      },
+      {
+       "pn": "M81934/2-32C032",
+       "nomenclatura": "BEARING,SLEEVE",
+       "qtd": 4,
+       "valor_unit_usd_empresa": 273.42,
+       "valor_total_brl": 6903.84
+      },
+      {
+       "pn": "P7036368-01",
+       "nomenclatura": "PROPELLER ASSEMBLY",
+       "qtd": 1,
+       "valor_unit_usd_empresa": 39028.7,
+       "valor_total_brl": 246368.67
+      },
+      {
+       "pn": "SE1070-7",
+       "nomenclatura": "DAMPER,SHIMMY",
+       "qtd": 1,
+       "valor_unit_usd_empresa": 3414.02,
+       "valor_total_brl": 21551.0
+      },
+      {
+       "pn": "2611112-2",
+       "nomenclatura": "STRAP",
+       "qtd": 2,
+       "valor_unit_usd_empresa": 128.01,
+       "valor_total_brl": 1616.12
+      },
+      {
+       "pn": "2611137-7",
+       "nomenclatura": "CAP MAIN LAND",
+       "qtd": 4,
+       "valor_unit_usd_empresa": 906.15,
+       "valor_total_brl": 22880.28
+      },
+      {
+       "pn": "400454",
+       "nomenclatura": "SEAL,PLAIN ENC",
+       "qtd": 1,
+       "valor_unit_usd_empresa": 42.81,
+       "valor_total_brl": 270.24
+      },
+      {
+       "pn": "S3461-76",
+       "nomenclatura": "BOLT MPI",
+       "qtd": 2,
+       "valor_unit_usd_empresa": 114.0,
+       "valor_total_brl": 1439.24
+      },
+      {
+       "pn": "2622243-11",
+       "nomenclatura": "ECCENTRIC-WING ASSY ATTACH",
+       "qtd": 4,
+       "valor_unit_usd_empresa": 487.56,
+       "valor_total_brl": 12310.88
+      },
+      {
+       "pn": "067-06300",
+       "nomenclatura": "SPACER MAIN GE",
+       "qtd": 2,
+       "valor_unit_usd_empresa": 600.61,
+       "valor_total_brl": 7582.7
+      },
+      {
+       "pn": "C611505-0201",
+       "nomenclatura": "ALTERNATOR",
+       "qtd": 1,
+       "valor_unit_usd_empresa": 1365.35,
+       "valor_total_brl": 8618.77
+      },
+      {
+       "pn": "F2552-070",
+       "nomenclatura": "BARREL NUT",
+       "qtd": 2,
+       "valor_unit_usd_empresa": 129.6,
+       "valor_total_brl": 1636.2
+      },
+      {
+       "pn": "2601102-1",
+       "nomenclatura": "HINGE-ASSY-HOISTING",
+       "qtd": 2,
+       "valor_unit_usd_empresa": 3169.74,
+       "valor_total_brl": 40017.96
+      },
+      {
+       "pn": "2641018-25",
+       "nomenclatura": "FAIRING ASSY LH",
+       "qtd": 1,
+       "valor_unit_usd_empresa": 6631.65,
+       "valor_total_brl": 41862.29
+      },
+      {
+       "pn": "S1105-3",
+       "nomenclatura": "BEARING,SLEEVE",
+       "qtd": 1,
+       "valor_unit_usd_empresa": 40.33,
+       "valor_total_brl": 254.58
+      },
+      {
+       "pn": "2654006-10",
+       "nomenclatura": "FLANGE ASSY-PRIMARY",
+       "qtd": 1,
+       "valor_unit_usd_empresa": 860.21,
+       "valor_total_brl": 5430.08
+      },
+      {
+       "pn": "AE3663161E0113",
+       "nomenclatura": "HOSE ASSY",
+       "qtd": 2,
+       "valor_unit_usd_empresa": 165.0,
+       "valor_total_brl": 2083.12
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "matricula": "2730",
+   "prioridade": 2,
+   "contrato": "Fora do contrato",
+   "objetivo": "Montar para incluir no contrato.",
+   "orcamentos": []
+  }
+ ]
+}

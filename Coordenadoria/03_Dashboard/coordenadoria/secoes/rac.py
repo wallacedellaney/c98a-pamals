@@ -8,6 +8,9 @@ Regras (ver 00_Instrucoes/rac.md):
 * Aeronaves "Sem condições" nunca entram no grupo "sem pendências"/regulares,
   mesmo com total_pendencias = 0 — ficam sempre na área de prioridade.
 * Sem "% de completude" — usamos faixas/contagens (sem base de cálculo confiável).
+  Exceção: a faixa "Montagem de aeronaves" (secoes/montagem.py, 2026-12-11)
+  tem percentual próprio, só de consumíveis, com base no histórico — ver
+  00_Instrucoes/montagem_aeronaves.md.
 """
 
 import pandas as pd
@@ -19,6 +22,7 @@ from coordenadoria.components.paleta import (
     STATUS, AMBER, CYAN, SECONDARY, PANEL, LINE, INK, ICONE_SITUACAO, NOME_SITUACAO, layout_grafico,
 )
 from coordenadoria.utils import atualizar_dados_rac, RAC_PLANILHA_URL
+from coordenadoria.secoes import montagem
 
 ICONE_DISPONIBILIDADE = {"Montada": "✅", "Desmontada": "🛠️", "Sem condições": "⛔"}
 COR_MD_DISPONIBILIDADE = {"Montada": "green", "Desmontada": "orange", "Sem condições": "red"}
@@ -30,6 +34,9 @@ FILTRO_KEYS = [
 
 
 def render(dados):
+    if st.session_state.get(montagem.CHAVE_SELECIONADA):
+        montagem.detalhe(dados, st.session_state[montagem.CHAVE_SELECIONADA])
+        return
     if st.session_state.get("rac_aeronave_selecionada"):
         _detalhe_aeronave(dados, st.session_state["rac_aeronave_selecionada"])
         return
@@ -40,6 +47,9 @@ def render(dados):
     pendencias = dados["rac_pendencias"]
 
     _cabecalho(dados)
+    # Montagem de aeronaves (2026-12-11, pedido do Wallace: "um lugar ali bem
+    # evidente"). Ver 00_Instrucoes/montagem_aeronaves.md.
+    montagem.painel(dados)
     _cards_indicadores(aeronaves, pendencias)
     _graficos_analiticos(aeronaves, pendencias)
     _pontos_atencao(aeronaves, pendencias)

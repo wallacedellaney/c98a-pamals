@@ -132,6 +132,54 @@ def carregar_historico_motores_diagonal():
     return _ler_csv(str(caminho), caminho.stat().st_mtime, dtype={"serial": str})
 
 
+MONTAGEM_CONFIG = DASHBOARD_ROOT / "01_Bases_Originais" / "Montagem" / "montagem_aeronaves.json"
+DEVOLUCOES_005 = (DASHBOARD_ROOT.parent / "Contrato 005" / "Dashboard" / "02_Dados_Tratados"
+                  / "base_devolucoes_tratada.xlsx")
+
+
+@st.cache_data
+def _ler_json(caminho_str, mtime):
+    import json
+    with open(caminho_str, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def carregar_montagem():
+    """Montagem de aeronaves (2026-12-11, ver 00_Instrucoes/montagem_aeronaves.md):
+    configuração das aeronaves do programa, categoria/SILOMS da RAC e as
+    devoluções do Contrato 005 (o que a VEE ONE deve). Lido só como arquivo —
+    sem importar o pacote do Contrato 005. Cada parte que faltar volta vazia,
+    nunca derruba a RAC."""
+    resultado = {"config": None, "categorias": pd.DataFrame(), "siloms": pd.DataFrame(),
+                 "devolucoes": pd.DataFrame(), "erros": [], "mtime": None}
+    try:
+        if MONTAGEM_CONFIG.exists():
+            resultado["config"] = _ler_json(str(MONTAGEM_CONFIG), MONTAGEM_CONFIG.stat().st_mtime)
+    except Exception as e:  # noqa: BLE001
+        resultado["erros"].append(f"configuração: {e}")
+
+    complementar = DADOS_TRATADOS / "base_rac_complementar.xlsx"
+    try:
+        if complementar.exists():
+            mtime = complementar.stat().st_mtime
+            resultado["categorias"] = _ler_excel(str(complementar), mtime, sheet_name="Categorias", dtype={"pn": str})
+            resultado["siloms"] = _ler_excel(str(complementar), mtime, sheet_name="SILOMS",
+                                             dtype={"pn": str, "matricula": str, "emergencia": str})
+            resultado["mtime"] = mtime
+    except Exception as e:  # noqa: BLE001
+        resultado["erros"].append(f"categorias/SILOMS: {e}")
+
+    try:
+        if DEVOLUCOES_005.exists():
+            resultado["devolucoes"] = _ler_excel(
+                str(DEVOLUCOES_005), DEVOLUCOES_005.stat().st_mtime, sheet_name="Devolucoes",
+                dtype={"part_number": str, "anv": str, "pedido_emg": str},
+            )
+    except Exception as e:  # noqa: BLE001
+        resultado["erros"].append(f"devoluções: {e}")
+    return resultado
+
+
 def carregar_tudo():
     aeronaves, pendencias, mtime_rac = carregar_rac()
     historico_rac = carregar_historico_rac()
@@ -162,4 +210,5 @@ def carregar_tudo():
         "motores_atualizado_em": mtime_motores,
         "motores_historico_situacao": carregar_historico_motores_situacao(),
         "motores_historico_diagonal": carregar_historico_motores_diagonal(),
+        "montagem": carregar_montagem(),
     }
