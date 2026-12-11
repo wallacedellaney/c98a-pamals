@@ -17,6 +17,7 @@ import math
 
 import pandas as pd
 from fpdf import FPDF
+from fpdf.fonts import FontFace
 
 from shared import horario
 
@@ -245,6 +246,64 @@ class RelatorioPDF(FPDF):
         self.cell(30, 5, "% montada")
         self.ln(6)
 
+    def grafico_linhas(self, datas, valores, linha_pct=None, altura=38, rotulo="PNs faltando"):
+        """Linha principal (âmbar, eixo da esquerda a partir de zero) e, se vier,
+        linha de percentual (ciano tracejado, 0-100% no eixo da direita)."""
+        if not len(datas):
+            return
+        x0, y0 = self.l_margin + 8, self.get_y() + 2
+        largura = self.w - self.l_margin - self.r_margin - 16
+        maximo = max(max(valores), 1)
+        n = len(datas)
+        passo = largura / max(n - 1, 1)
+        self.set_draw_color(*LINHA)
+        self.set_line_width(0.15)
+        for frac in (0, 0.5, 1):
+            yy = y0 + altura - altura * frac
+            self.line(x0, yy, x0 + largura, yy)
+
+        def _desenha(pontos, cor, espessura, tracejado=False):
+            self.set_draw_color(*cor)
+            self.set_line_width(espessura)
+            if tracejado:
+                self.set_dash_pattern(dash=1.2, gap=1.0)
+            for (x1, y1), (x2, y2) in zip(pontos, pontos[1:]):
+                self.line(x1, y1, x2, y2)
+            if tracejado:
+                self.set_dash_pattern()
+
+        _desenha([(x0 + i * passo, y0 + altura - altura * v / maximo) for i, v in enumerate(valores)], AMBER, 0.8)
+        if linha_pct is not None:
+            _desenha([(x0 + i * passo, y0 + altura - altura * (p or 0) / 100) for i, p in enumerate(linha_pct)],
+                     CYAN, 0.5, tracejado=True)
+        self.set_font("Helvetica", "", 6.5)
+        self.set_text_color(*CINZA)
+        self.set_xy(self.l_margin, y0 - 1)
+        self.cell(7, 3, str(int(maximo)), align="R")
+        self.set_xy(self.l_margin, y0 + altura - 1.5)
+        self.cell(7, 3, "0", align="R")
+        if linha_pct is not None:
+            self.set_xy(x0 + largura + 1, y0 - 1)
+            self.cell(8, 3, "100%")
+        for i in sorted({0, n // 2, n - 1}):
+            self.set_xy(x0 + i * passo - 8, y0 + altura + 0.8)
+            self.cell(16, 3, pd.Timestamp(datas[i]).strftime("%d/%m"), align="C")
+        self.set_y(y0 + altura + 5)
+        self.set_font("Helvetica", "", 7)
+        self.set_text_color(*TEXTO)
+        self.set_draw_color(*AMBER)
+        self.set_line_width(0.8)
+        self.line(self.l_margin, self.get_y() + 2.5, self.l_margin + 5, self.get_y() + 2.5)
+        self.set_x(self.l_margin + 6)
+        self.cell(32, 5, texto(rotulo))
+        if linha_pct is not None:
+            self.set_draw_color(*CYAN)
+            self.set_line_width(0.5)
+            self.line(self.get_x(), self.get_y() + 2.5, self.get_x() + 5, self.get_y() + 2.5)
+            self.set_x(self.get_x() + 6)
+            self.cell(30, 5, "% montada")
+        self.ln(6)
+
     def caixa_alerta(self, titulo, linhas):
         self.set_fill_color(253, 244, 228)
         self.set_draw_color(*AMBER)
@@ -278,9 +337,11 @@ class RelatorioPDF(FPDF):
         self.set_text_color(*TEXTO)
         self.set_draw_color(*LINHA)
         self.set_line_width(0.2)
+        self.set_fill_color(*FUNDO_SUAVE)
         with self.table(
             col_widths=larguras, text_align=alinhamentos or "LEFT", line_height=4.2,
             first_row_as_headings=True, borders_layout="HORIZONTAL_LINES",
+            headings_style=FontFace(emphasis="BOLD", color=TEXTO, fill_color=(232, 236, 239)),
             cell_fill_color=FUNDO_SUAVE, cell_fill_mode="ROWS",
         ) as tabela:
             cab = tabela.row()

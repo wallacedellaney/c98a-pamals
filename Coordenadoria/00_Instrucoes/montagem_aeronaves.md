@@ -10,30 +10,30 @@ montagem" leva à tela da aeronave. Depois vem uma área irmã de
 - Acompanhar as aeronaves que a intenção é **montar**, dentro ou fora do contrato:
   - **FAB 2728**: dentro do contrato. Estava voando quando acidentou e tem de ser devolvida montada.
   - **FAB 2730**: fora do contrato. Montar para incluir no contrato.
-- Mostrar com clareza quanto já andou (%), o que falta e como cada item vai ser suprido:
+- Mostrar com clareza quanto já andou (%), todos os PNs que faltam e o que já existe sobre cada um:
+  - **Orçamento solicitado:** estimativa, que vai evoluindo.
   - **VEE ONE deve:** ela usou material do estoque da FAB e não devolveu. Tem de devolver até o fim do contrato.
-  - **Orçamento:** estimativa, que vai evoluindo.
-  - **Sem fonte definida.**
 - Servir de base para o e-mail de cobrança à VEE ONE e para o "printar e enviar" (PDF).
 
-## Regras (decididas com o Wallace em 11/12/2026)
+## Regras (decididas com o Wallace em 11/12/2026, ajustadas no mesmo dia)
 
-1. **Só consumível entra na conta por enquanto.** A categoria vem da aba **Pns** da planilha da RAC:
-   - C = consumível;
-   - R = reparável;
-   - T = reparável (como já é tratado nas devoluções).
-
-   Os reparáveis aparecem listados à parte, "fora da conta".
-2. **Percentual de montagem** = consumíveis já supridos ÷ todos os consumíveis que já faltaram desde 06/07/2026 (início do histórico da RAC).
+1. **Tela simples:** os PNs que faltam, a quantidade, a linha de evolução ao longo do tempo e "o que já tem" de cada item.
+2. **Todos os PNs entram** na lista e no percentual, consumíveis e reparáveis. O reparável fica de fora **só da cobrança à VEE ONE** (devolução).
+   - Categoria (aba **Pns** da RAC): C = consumível; R e T = reparável.
+3. **Percentual de montagem** = PNs já supridos ÷ todos os PNs que já faltaram desde 06/07/2026 (início do histórico da RAC).
    - A lista cresce conforme a aeronave é desmontada ou inspecionada, por isso não se usa só "o que falta hoje".
    - "Suprido" = o PN saiu da RAC.
-3. **VEE ONE deve** = linhas da planilha **Devoluções** do Contrato 005 com situação "Pendente" e categoria C, somadas por PN.
+4. **"O que já tem"** é só registro do que existe: "Orçamento 06/26 solicitado (n un.)" e "VEE ONE deve n un.".
+   - **Não** quer dizer que o item vai vir de lá.
+   - "—" **não** quer dizer que nada foi feito.
+   - Nada de "como vai ser suprido" nem "sem fonte".
+5. **VEE ONE deve** = linhas da planilha **Devoluções** do Contrato 005 com situação "Pendente" e categoria C, somadas por PN.
    - Quando o mesmo PN falta em mais de uma aeronave, a dívida vai primeiro para a de menor número em `prioridade` (2728 = 1, 2730 = 2).
    - Uma mesma unidade nunca conta duas vezes.
-4. **Orçamento**: a quantidade do item no orçamento cadastrado cobre o que sobra depois da dívida da VEE ONE.
-   - Quando um PN está no orçamento **e** a VEE ONE já deve esse PN, a tela dá alerta.
-   - Exemplo real: as mangueiras AE3663163K0600 e AE3663161E0113 estão no Orçamento 06/26.
-5. **Valores em US$** = preço unitário da aba **Relat. SILOMS** (estimativa). PN com preço 0 ou sem linha no SILOMS conta como "sem preço".
+   - A tela avisa quando um PN com orçamento solicitado também é devido pela VEE ONE. Exemplo: as mangueiras AE3663163K0600 e AE3663161E0113 do Orçamento 06/26.
+6. **Referência dos dados:** a tela e o PDF dizem "Informações disponíveis em dd/mm/aaaa (base SILOMS trabalhável)" (`base_referencia` na configuração).
+7. **Módulo II:** o Orçamento 06/26 tem a observação de que o saldo do Módulo II não comporta a compra de todo o material faltante por orçamento (campo `observacao`).
+8. **Preço do SILOMS** (aba Relat. SILOMS) aparece só como referência interna na tela e na ficha do PN. **Não vai para o PDF.**
 
 ## De onde vem cada dado
 
@@ -47,14 +47,15 @@ montagem" leva à tela da aeronave. Depois vem uma área irmã de
 - **Robustez:** se as abas Pns ou Relat. SILOMS mudarem de formato, o `extrair_rac.py` registra a inconsistência no log e a RAC segue normal. A montagem mostra o que der, sem categoria ou preço.
 - **Planilha do Ramon (próximo passo):** o Wallace vai pedir ao Ramon uma planilha com a origem de cada item ("isto está aqui, isto vai vir daqui").
   - Quando ela existir, entra como fonte nova, lida pela conta de serviço e incluída na automação.
-  - A coluna "Como vai ser suprido" passa a vir dela; o cálculo atual fica só como apoio.
+  - Ela passa a alimentar a coluna "O que já tem"; o que é calculado hoje fica como apoio.
 
 ## Para incluir ou mudar uma aeronave ou um orçamento
 
 Editar `montagem_aeronaves.json`:
 
 - `matricula`, `prioridade`, `contrato`, `objetivo`;
-- `orcamentos`: lista de `{numero, descricao, situacao, valor_total_brl, itens: [{pn, nomenclatura, qtd, valor_total_brl}]}`.
+- `orcamentos`: lista de `{numero, descricao, situacao, observacao, valor_total_brl, itens: [{pn, nomenclatura, qtd, valor_total_brl}]}`.
+- No topo: `base_referencia` (texto da base dos dados, hoje "base SILOMS trabalhável").
 
 O Orçamento 06/26 (montagem do 2728) entrou com os 17 itens da análise de preço (`~/Claude/orcamentos-005/orc06/dados.json`). Valor por item = US$ da VEE ONE × 1,25 × PTAX 5,05 × qtd. O total do orçamento é R$ 440.315,52.
 

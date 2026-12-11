@@ -9,7 +9,7 @@ Regras (ver 00_Instrucoes/rac.md):
   mesmo com total_pendencias = 0 — ficam sempre na área de prioridade.
 * Sem "% de completude" — usamos faixas/contagens (sem base de cálculo confiável).
   Exceção: a faixa "Montagem de aeronaves" (secoes/montagem.py, 2026-12-11)
-  tem percentual próprio, só de consumíveis, com base no histórico — ver
+  tem percentual próprio (todos os PNs), com base no histórico — ver
   00_Instrucoes/montagem_aeronaves.md.
 """
 

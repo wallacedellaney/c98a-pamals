@@ -1,4 +1,4 @@
-"""Montagem de aeronaves (RAC) — percentual, dívida da VEE ONE e orçamento.
+"""Montagem de aeronaves (RAC) — percentual, lista de PNs, "o que já tem".
 
 Ver Coordenadoria/00_Instrucoes/montagem_aeronaves.md."""
 
@@ -26,6 +26,7 @@ class MontagemTest(unittest.TestCase):
              "orcamentos": [{"numero": "06/26", "itens": [
                  {"pn": "HOSE-1", "qtd": 2, "valor_total_brl": 100.0},
                  {"pn": "CAP-1", "qtd": 4, "valor_total_brl": 400.0},
+                 {"pn": "ENGINE", "qtd": 1, "valor_total_brl": 1000.0},
              ]}]},
             {"matricula": "2730", "prioridade": 2, "contrato": "Fora do contrato", "objetivo": "y", "orcamentos": []},
         ]}
@@ -37,7 +38,7 @@ class MontagemTest(unittest.TestCase):
             (2730, "U", "HOSE-1", "HOSE", 3),
         ])
         hist = []
-        for data, pns in (("2026-07-06", ["HOSE-1", "OLD-1", "OLD-2"]),
+        for data, pns in (("2026-07-06", ["HOSE-1", "OLD-1", "OLD-R"]),
                           ("2026-08-01", ["HOSE-1", "OLD-1", "CAP-1"]),
                           ("2026-12-11", ["HOSE-1", "CAP-1", "BOLT-1", "ENGINE"])):
             for pn in pns:
@@ -45,48 +46,55 @@ class MontagemTest(unittest.TestCase):
                              "nomenclatura": pn, "quantidade_faltante": 1})
         self.historico = pd.DataFrame(hist)
         self.dados = {
-            "categorias": pd.DataFrame({"pn": ["HOSE-1", "CAP-1", "BOLT-1", "ENGINE", "OLD-1", "OLD-2"],
-                                        "categoria": ["C", "C", "C", "R", "C", "C"]}),
+            "categorias": pd.DataFrame({"pn": ["HOSE-1", "CAP-1", "BOLT-1", "ENGINE", "OLD-1", "OLD-R"],
+                                        "categoria": ["C", "C", "C", "R", "C", "R"]}),
             "siloms": pd.DataFrame({"matricula": ["2728"], "pn": ["CAP-1"], "emergencia": ["304260000001"],
                                     "categoria": ["C"], "valor_unit_usd": [10.0],
                                     "situacao_emergencia": ["Aguardando solução"]}),
             "devolucoes": pd.DataFrame({
-                "part_number": ["HOSE-1", "HOSE-1", "BOLT-1", "CAP-1"],
-                "categoria": ["C", "C", "C", "C"],
-                "status": ["Pendente", "Pendente", "OK", "Pendente"],
-                "quantidade": [1, 1, 9, 0],
-                "numero_ordem": [1, 2, 3, 4],
+                "part_number": ["HOSE-1", "HOSE-1", "BOLT-1", "CAP-1", "ENGINE"],
+                "categoria": ["C", "C", "C", "C", "R"],
+                "status": ["Pendente", "Pendente", "OK", "Pendente", "Pendente"],
+                "quantidade": [1, 1, 9, 0, 1],
+                "numero_ordem": [1, 2, 3, 4, 5],
             }),
         }
 
     def _calcular(self):
         return montagem.calcular_programa(self.config, self.pendencias, self.historico, self.dados)
 
-    def test_percentual_usa_todos_os_consumiveis_que_ja_faltaram(self):
+    def test_percentual_e_lista_incluem_reparaveis(self):
         r = self._calcular()["2728"]
-        # Já faltaram: HOSE-1, OLD-1, OLD-2, CAP-1, BOLT-1 (ENGINE é reparável, fora).
-        self.assertEqual(r["identificados"], 5)
-        self.assertEqual(r["faltam"], 3)
+        # Já faltaram: HOSE-1, OLD-1, OLD-R, CAP-1, BOLT-1, ENGINE (reparável entra).
+        self.assertEqual(r["identificados"], 6)
+        self.assertEqual(r["faltam"], 4)
         self.assertEqual(r["supridos_n"], 2)
-        self.assertAlmostEqual(r["pct"], 40.0)
-        self.assertEqual(len(r["nao_consumiveis"]), 1)
+        self.assertAlmostEqual(r["pct"], 100 * 2 / 6)
+        self.assertIn("ENGINE", set(r["itens"]["pn"]))
+        self.assertEqual((r["consumiveis_faltam"], r["reparaveis_faltam"]), (3, 1))
 
-    def test_divida_vee_vai_primeiro_para_a_prioridade_e_nao_duplica(self):
+    def test_divida_vee_so_consumivel_e_pela_prioridade(self):
         prog = self._calcular()
-        hose_2728 = prog["2728"]["consumiveis"].set_index("pn").loc["HOSE-1"]
-        hose_2730 = prog["2730"]["consumiveis"].set_index("pn").loc["HOSE-1"]
-        self.assertEqual(hose_2728["vee_deve"], 2)
-        self.assertEqual(hose_2730["vee_deve"], 0)  # a dívida (2) já foi toda para o 2728
-        self.assertIn("já deve", hose_2728["alerta"])  # está no orçamento e a VEE ONE deve
+        it28 = prog["2728"]["itens"].set_index("pn")
+        it30 = prog["2730"]["itens"].set_index("pn")
+        self.assertEqual(it28.loc["HOSE-1", "vee_deve"], 2)
+        self.assertEqual(it30.loc["HOSE-1", "vee_deve"], 0)   # a dívida (2) já foi toda para o 2728
+        self.assertEqual(it28.loc["ENGINE", "vee_deve"], 0)   # reparável fora da cobrança
+        self.assertEqual(it28.loc["BOLT-1", "vee_deve"], 0)   # devolução já OK
+        self.assertIn("já deve", it28.loc["HOSE-1", "alerta"])
 
-    def test_fontes_somam_as_unidades_faltantes(self):
+    def test_o_que_ja_tem_so_registra(self):
+        it = self._calcular()["2728"]["itens"].set_index("pn")
+        self.assertEqual(it.loc["HOSE-1", "o_que_tem"], "Orçamento 06/26 solicitado (2 un.) · VEE ONE deve 2 un.")
+        self.assertEqual(it.loc["ENGINE", "o_que_tem"], "Orçamento 06/26 solicitado (1 un.)")
+        self.assertEqual(it.loc["BOLT-1", "o_que_tem"], montagem.SEM_REGISTRO)
         r = self._calcular()["2728"]
-        u = r["unidades"]
-        self.assertEqual(u[montagem.FONTE_VEE], 2)   # HOSE-1
-        self.assertEqual(u[montagem.FONTE_ORC], 4)   # CAP-1 (o HOSE-1 já está coberto pela dívida)
-        self.assertEqual(u[montagem.FONTE_SEM], 9)   # BOLT-1 (devolução já OK, não conta)
-        self.assertEqual(sum(u.values()), r["unidades_faltam"])
-        self.assertAlmostEqual(r["estimativa_usd"], 40.0)  # só CAP-1 tem preço
+        self.assertEqual((r["pns_orcamento"], r["pns_vee"], r["un_vee"]), (3, 1, 2))
+
+    def test_pdf_gera(self):
+        prog = self._calcular()
+        pdf = montagem.gerar_pdf(prog, {"2728": "1º/5º GAV", "2730": "7º ETA"})
+        self.assertTrue(pdf.startswith(b"%PDF"))
 
     def test_sem_configuracao_nao_quebra(self):
         self.assertEqual(montagem.calcular_programa(None, self.pendencias, self.historico, self.dados), {})
