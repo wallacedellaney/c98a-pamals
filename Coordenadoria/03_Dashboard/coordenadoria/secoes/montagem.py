@@ -23,8 +23,11 @@ Regras (decididas com o Wallace em 11/12/2026):
   referência interna, na tela; não vai para o PDF.
 * Estoque SILOMS (U8): relatório "relatorio-siloms-stock-*" mais recente do
   Drive, com a data "Obtido em" sempre junto ("tem aqui, e a data" — pedido do
-  Wallace em 11/12/2026). Entra em "O que já tem": utilizável por unidade e,
-  à parte, reparável em estoque.
+  Wallace em 11/12/2026). Regra do Wallace: "só conseguimos coisas do TSAU
+  utilizável; TSAM não está disponível; TSAU2 não sei, ESUP talvez — deixa
+  escrito". Em "O que já tem": "Disponível no TSAU" (utilizável do TSAU, por
+  unidade) e, à parte, "A confirmar" com o utilizável dos outros setores
+  (TSAU2, ESUP, SUTI…), cada quantidade com o setor. TSAM fica de fora.
 * Quando o Ramon criar a planilha de origem, ela entra como fonte da coluna
   "O que já tem" (ver instruções).
 """
@@ -115,7 +118,10 @@ def data_estoque(montagem):
 
 
 def _estoque_por_pn(montagem):
-    """PN -> {"util": {unidade: qtd}, "rep": {unidade: qtd}}."""
+    """PN -> {"util": {unidade: qtd}, "conf": {"unidade setor": qtd}, "rep": {unidade: qtd}}.
+    "util" = disponível = setor TSAU com saldo "Utilizável" (regra do Wallace).
+    "conf" = utilizável em outro setor (TSAU2, ESUP, SUTI…) — a confirmar.
+    "rep" = estoque de reparo (setor TSAM) — não disponível, só contagem."""
     est = montagem.get("estoque")
     if est is None or est.empty:
         return {}
@@ -124,9 +130,17 @@ def _estoque_por_pn(montagem):
     e["quantidade"] = pd.to_numeric(e["quantidade"], errors="coerce").fillna(0)
     e = e[e["quantidade"] > 0]
     mapa = {}
-    for (k, tipo, unidade), qtd in e.groupby(["pn_chave", "tipo_saldo", "unidade"])["quantidade"].sum().items():
-        grupo = "util" if str(tipo).lower().startswith("utiliz") else "rep"
-        mapa.setdefault(k, {"util": {}, "rep": {}})[grupo][str(unidade)] = int(qtd)
+    setor = e["setor"].astype(str).str.strip().str.upper()
+    utilizavel = e["tipo_saldo"].astype(str).str.lower().str.startswith("utiliz")
+    e["grupo"] = None
+    e.loc[utilizavel & ~setor.str.startswith("TSAM"), "grupo"] = "conf"
+    e.loc[(setor == "TSAU") & utilizavel, "grupo"] = "util"
+    e.loc[setor.str.startswith("TSAM"), "grupo"] = "rep"
+    e = e[e["grupo"].notna()]
+    e["local"] = e["unidade"].astype(str)
+    e.loc[e["grupo"] == "conf", "local"] = e["unidade"].astype(str) + " " + setor
+    for (k, grupo, local), qtd in e.groupby(["pn_chave", "grupo", "local"])["quantidade"].sum().items():
+        mapa.setdefault(k, {"util": {}, "conf": {}, "rep": {}})[grupo][str(local)] = int(qtd)
     return mapa
 
 
@@ -180,11 +194,11 @@ def calcular_programa(config, pendencias, historico, montagem):
                 tem.append(f"Orçamento {orc_numero} solicitado ({orc_qtd} un.)")
             if vee:
                 tem.append(f"VEE ONE deve {vee} un.")
-            est = estoque.get(k, {"util": {}, "rep": {}})
+            est = estoque.get(k, {"util": {}, "conf": {}, "rep": {}})
             if est["util"]:
-                tem.append(f"Estoque SILOMS {dt_estoque}: {_texto_estoque(est['util'])}")
-            if est["rep"]:
-                tem.append(f"Reparável em estoque {dt_estoque}: {_texto_estoque(est['rep'])}")
+                tem.append(f"Disponível no TSAU (estoque SILOMS {dt_estoque}): {_texto_estoque(est['util'])}")
+            if est["conf"]:
+                tem.append(f"A confirmar, outros setores ({dt_estoque}): {_texto_estoque(est['conf'])}")
             alerta = ""
             if divida_total.get(k, 0) > 0 and orc_qtd > 0 and consumivel:
                 alerta = f"Está no Orçamento {orc_numero} e a VEE ONE já deve este PN"
@@ -200,7 +214,8 @@ def calcular_programa(config, pendencias, historico, montagem):
                 "orcamento": orc_numero if orc_qtd else None, "orcamento_qtd": orc_qtd,
                 "orcamento_valor_brl": orc_valor if orc_qtd else None,
                 "alerta": alerta,
-                "estoque_util": sum(est["util"].values()), "estoque_rep": sum(est["rep"].values()),
+                "estoque_util": sum(est["util"].values()), "estoque_conf": sum(est["conf"].values()),
+                "estoque_rep": sum(est["rep"].values()),
                 "emergencias": ", ".join(emg["emergencia"].astype(str)) if not emg.empty else "",
                 "situacao_emergencia": ", ".join(sorted(set(emg["situacao_emergencia"].dropna().astype(str))))
                 if not emg.empty and "situacao_emergencia" in emg else "",
@@ -210,7 +225,7 @@ def calcular_programa(config, pendencias, historico, montagem):
             })
         colunas = ["pn", "nomenclatura", "quantidade_faltante", "categoria", "consumivel", "o_que_tem",
                    "vee_deve", "vee_deve_total_pn", "orcamento", "orcamento_qtd", "orcamento_valor_brl", "alerta",
-                   "estoque_util", "estoque_rep",
+                   "estoque_util", "estoque_conf", "estoque_rep",
                    "emergencias", "situacao_emergencia", "valor_unit_usd", "valor_total_usd", "pn_chave"]
         itens = pd.DataFrame(linhas, columns=colunas)
         itens["valor_total_usd"] = pd.to_numeric(itens["valor_total_usd"], errors="coerce")
@@ -261,6 +276,7 @@ def calcular_programa(config, pendencias, historico, montagem):
             "pns_vee": int((itens["vee_deve"] > 0).sum()), "un_vee": int(itens["vee_deve"].sum()),
             "pns_sem_registro": int((itens["o_que_tem"] == SEM_REGISTRO).sum()),
             "pns_estoque": int((itens["estoque_util"] > 0).sum()), "data_estoque": dt_estoque,
+            "pns_estoque_confirmar": int(((itens["estoque_util"] == 0) & (itens["estoque_conf"] > 0)).sum()),
             "estimativa_usd": float(itens["valor_total_usd"].fillna(0).sum()),
             "sem_preco": int(itens["valor_total_usd"].isna().sum()),
             "alertas": itens[itens["alerta"] != ""],
@@ -409,7 +425,7 @@ def _resumo_linha(r):
         f'<b>{r["supridos_n"]}</b> de <b>{r["identificados"]}</b> já supridos<br>'
         f'<span style="color:{AMBER};font-weight:700;">orçamento solicitado: {r["pns_orcamento"]} PNs</span> · '
         f'<span class="c">VEE ONE deve: {r["pns_vee"]} PNs ({r["un_vee"]} un.)</span> · '
-        f'<span style="color:{STATUS["good"]};font-weight:700;">em estoque SILOMS'
+        f'<span style="color:{STATUS["good"]};font-weight:700;">disponível no TSAU'
         f'{" (" + r["data_estoque"] + ")" if r["data_estoque"] else ""}: {r["pns_estoque"]} PNs</span></div>'
     )
 
@@ -453,31 +469,78 @@ def painel(dados):
         st.caption("Partes sem dados: " + "; ".join(montagem["erros"]))
 
 
+MESES_PT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+
+
+def rotulo_mes(data):
+    data = pd.Timestamp(data)
+    return f"{MESES_PT[data.month - 1]}/{data.strftime('%y')}"
+
+
+def marcas_mensais(datas):
+    """Primeiro dia de cada mês dentro do período (para o eixo X) e o rótulo em português."""
+    inicio, fim = pd.Timestamp(min(datas)), pd.Timestamp(max(datas))
+    marcas = [m for m in pd.date_range(inicio.to_period("M").to_timestamp(), fim, freq="MS") if m > inicio]
+    marcas = [inicio] + marcas  # o mês de início fica marcado no primeiro registro (ex.: 06/07 = "jul/26")
+    return marcas, [rotulo_mes(m) for m in marcas]
+
+
+def pct_fim_de_mes(serie):
+    """% montada no último registro de cada mês: [(rótulo, pct, supridos, já faltaram)]."""
+    s = serie.dropna(subset=["pct"]).copy()
+    if s.empty:
+        return []
+    s["mes"] = pd.to_datetime(s["data"]).dt.to_period("M")
+    ultimos = s.sort_values("data").groupby("mes").tail(1)
+    return [(rotulo_mes(r["data"]), r["pct"], int(r["identificados"] - r["faltando"]), int(r["identificados"]))
+            for _, r in ultimos.iterrows()]
+
+
 def _grafico_evolucao(serie):
+    """Duas linhas (pedido do Wallace, 11/12/2026: "tá difícil de ver, os meses estão ruins"):
+    PNs que já faltaram (acumulado) e PNs faltando. A faixa entre elas = já supridos.
+    Eixo X com um rótulo por mês, em português; eixo Y a partir de zero."""
+    s = serie.sort_values("data")
     fig = go.Figure()
-    fig.add_scatter(x=serie["data"], y=serie["faltando"], name="PNs faltando", mode="lines+markers",
-                    line=dict(color=AMBER, width=3), marker=dict(size=4))
-    fig.add_scatter(x=serie["data"], y=serie["pct"], name="% montada", yaxis="y2",
-                    mode="lines", line=dict(color=CYAN, width=2, dash="dot"))
+    fig.add_scatter(x=s["data"], y=s["faltando"], name="Faltando", mode="lines",
+                    line=dict(color=AMBER, width=3, shape="hv"),
+                    hovertemplate="%{x|%d/%m/%Y}<br>Faltando: %{y} PNs<extra></extra>")
+    fig.add_scatter(x=s["data"], y=s["identificados"], name="Já faltaram (acumulado)", mode="lines",
+                    line=dict(color=CYAN, width=2, shape="hv"), fill="tonexty",
+                    fillcolor="rgba(79,180,119,0.22)",
+                    customdata=(s["identificados"] - s["faltando"]),
+                    hovertemplate="%{x|%d/%m/%Y}<br>Já faltaram: %{y} PNs<br>Já supridos: %{customdata}<extra></extra>")
+    fig.add_scatter(x=[None], y=[None], name="Já supridos (faixa verde)", mode="markers",
+                    marker=dict(color="rgba(79,180,119,0.6)", size=10, symbol="square"))
+    marcas, rotulos = marcas_mensais(s["data"])
+    ultimo = s.iloc[-1]
+    fig.add_annotation(x=ultimo["data"], y=ultimo["faltando"], text=f"{int(ultimo['faltando'])} faltando",
+                       showarrow=False, xanchor="left", xshift=6, font=dict(color=AMBER, size=12))
+    fig.add_annotation(x=ultimo["data"], y=ultimo["identificados"], text=f"{int(ultimo['identificados'])} já faltaram",
+                       showarrow=False, xanchor="left", xshift=6, font=dict(color=CYAN, size=12))
     fig.update_layout(
-        yaxis=dict(title="PNs faltando", rangemode="tozero"),
-        yaxis2=dict(title="% montada", overlaying="y", side="right", range=[0, 100], showgrid=False, color=CYAN),
-        legend=dict(orientation="h", y=1.12, x=0),
+        yaxis=dict(title="PNs", rangemode="tozero"),
+        xaxis=dict(tickvals=marcas, ticktext=rotulos, showgrid=True),
+        legend=dict(orientation="h", y=1.14, x=0),
+        hovermode="x unified",
     )
-    layout_grafico(fig, altura=300)
-    fig.update_layout(margin=dict(l=10, r=10, t=30, b=10))
+    layout_grafico(fig, altura=320)
+    fig.update_layout(margin=dict(l=10, r=90, t=36, b=10))
     return fig
 
 
 def _resumo_estoque_pn(linha):
     util, rep_ = int(linha.get("estoque_util") or 0), int(linha.get("estoque_rep") or 0)
-    if not util and not rep_:
+    conf = int(linha.get("estoque_conf") or 0)
+    if not util and not rep_ and not conf:
         return "sem saldo no relatório"
     partes = []
     if util:
-        partes.append(f"{util} un. utilizáveis")
+        partes.append(f"{util} un. disponíveis no TSAU")
+    if conf:
+        partes.append(f"{conf} un. em outros setores (a confirmar)")
     if rep_:
-        partes.append(f"{rep_} un. reparáveis")
+        partes.append(f"{rep_} un. no TSAM (estoque de reparo, não disponível)")
     return " · ".join(partes) + " (detalhe abaixo)"
 
 
@@ -516,7 +579,8 @@ def _detalhe_pn(linha, r, dados, matricula):
     if est is not None and not est.empty:
         linhas_est = est[est["pn"].map(chave_pn) == k]
         if not linhas_est.empty:
-            st.caption(f'Estoque SILOMS do PN (relatório obtido em {(dados["montagem"].get("estoque_meta") or {}).get("obtido_em", "")})')
+            st.caption(f'Estoque SILOMS do PN (relatório obtido em {(dados["montagem"].get("estoque_meta") or {}).get("obtido_em", "")}). '
+                       'Disponível = TSAU utilizável. TSAU2, ESUP e outros setores: a confirmar. TSAM: estoque de reparo, não conta.')
             st.dataframe(linhas_est[["unidade", "setor", "tipo_saldo", "quantidade", "cff"]].rename(columns={
                 "unidade": "Unidade", "setor": "Setor", "tipo_saldo": "Tipo de saldo", "quantidade": "Quantidade", "cff": "CFF",
             }).sort_values(["Tipo de saldo", "Quantidade"], ascending=[False, False]), hide_index=True, width="stretch")
@@ -561,7 +625,7 @@ def detalhe(dados, matricula):
         ("Já supridos", f'{r["supridos_n"]} de {r["identificados"]}', "ok"),
         ("Orçamento solicitado (PNs)", r["pns_orcamento"], ""),
         ("VEE ONE deve (PNs)", f'{r["pns_vee"]} · {r["un_vee"]} un.', ""),
-        (f'Com estoque SILOMS {r["data_estoque"]}'.strip() + " (PNs)", r["pns_estoque"], "ok"),
+        (f'Disponível no TSAU {r["data_estoque"]}'.strip() + " (PNs)", r["pns_estoque"], "ok"),
     ]
     kpis_html = "".join(f'<div class="mtg-kpi {c}"><div class="v">{v}</div><div class="l">{html.escape(lbl)}</div></div>'
                         for lbl, v, c in kpis)
@@ -597,6 +661,17 @@ def detalhe(dados, matricula):
         st.caption(f"Sem histórico para esta aeronave (o registro da RAC começou em {INICIO_HISTORICO}).")
     else:
         st.plotly_chart(_grafico_evolucao(r["serie"]), width="stretch", config={"displayModeBar": False})
+        meses = pct_fim_de_mes(r["serie"])
+        if meses:
+            celulas = "".join(
+                f'<div class="mtg-kpi"><div class="v" style="font-size:1.15rem">{p:.0f}%</div>'
+                f'<div class="l">{html.escape(m)} · {sup} de {tot}</div></div>'
+                for m, p, sup, tot in meses
+            )
+            st.markdown(f'<div class="mtg-sub" style="margin:0.2rem 0 0.3rem 0">% montada no fim de cada mês '
+                        f'(já supridos ÷ já faltaram)</div>'
+                        f'<div class="mtg-kpis" style="grid-template-columns:repeat({len(meses)},minmax(0,1fr))">{celulas}</div>',
+                        unsafe_allow_html=True)
 
     st.markdown("##### PNs que faltam")
     aberto = st.session_state.get("mtg_ver_faltantes", False)
@@ -606,15 +681,18 @@ def detalhe(dados, matricula):
         st.rerun()
     if aberto:
         itens = r["itens"].copy()
-        filtro = st.radio("Mostrar", ["Todos", "Orçamento solicitado", "VEE ONE deve", "Com estoque SILOMS",
+        filtro = st.radio("Mostrar", ["Todos", "Orçamento solicitado", "VEE ONE deve", "Disponível no TSAU",
+                                      "A confirmar (outros setores)",
                                       "Consumíveis", "Reparáveis"],
                           horizontal=True, key="mtg_filtro")
         if filtro == "Orçamento solicitado":
             itens = itens[itens["orcamento_qtd"] > 0]
         elif filtro == "VEE ONE deve":
             itens = itens[itens["vee_deve"] > 0]
-        elif filtro == "Com estoque SILOMS":
-            itens = itens[(itens["estoque_util"] > 0) | (itens["estoque_rep"] > 0)]
+        elif filtro == "Disponível no TSAU":
+            itens = itens[itens["estoque_util"] > 0]
+        elif filtro == "A confirmar (outros setores)":
+            itens = itens[itens["estoque_conf"] > 0]
         elif filtro == "Consumíveis":
             itens = itens[itens["consumivel"] == True]  # noqa: E712
         elif filtro == "Reparáveis":
@@ -691,7 +769,7 @@ def gerar_pdf(programa, unidades, so_matricula=None):
             ("Já supridos", f'{r["supridos_n"]} de {r["identificados"]}', rp.VERDE),
             ("Orçamento solicitado (PNs)", r["pns_orcamento"], None),
             ("VEE ONE deve (PNs)", f'{r["pns_vee"]} ({r["un_vee"]} un.)', rp.CYAN),
-            (f'Com estoque SILOMS {r["data_estoque"]}'.strip() + " (PNs)", r["pns_estoque"], rp.VERDE),
+            (f'Disponível no TSAU {r["data_estoque"]}'.strip() + " (PNs)", r["pns_estoque"], rp.VERDE),
         ])
         pdf.set_y(max(fim, y + 38) + 1)
         pdf.paragrafo(
@@ -713,7 +791,15 @@ def gerar_pdf(programa, unidades, so_matricula=None):
 
         if not r["serie"].empty:
             pdf.secao("Evolução")
-            pdf.grafico_linhas(list(r["serie"]["data"]), list(r["serie"]["faltando"]), list(r["serie"]["pct"]))
+            serie = r["serie"].sort_values("data")
+            marcas, rotulos = marcas_mensais(serie["data"])
+            pdf.grafico_evolucao_montagem(list(serie["data"]), list(serie["faltando"]), list(serie["identificados"]),
+                                          marcas, rotulos)
+            meses = pct_fim_de_mes(serie)
+            if meses:
+                pdf.paragrafo("% montada no fim de cada mês (já supridos / já faltaram):  "
+                              + "   ".join(f"{m} {p:.0f}% ({sup}/{tot})" for m, p, sup, tot in meses),
+                              tamanho=7.5)
 
         pdf.secao(f"PNs que faltam ({r['faltam']})")
         it = r["itens"]
@@ -726,7 +812,8 @@ def gerar_pdf(programa, unidades, so_matricula=None):
         pdf.tabela(tabela, larguras=[25, 38, 9, 19, 69],
                    alinhamentos=["LEFT", "LEFT", "CENTER", "LEFT", "LEFT"], max_len=200)
         pdf.paragrafo('"O que já tem" registra o que existe hoje (orçamento solicitado, material que a VEE ONE deve '
-                      'devolver, saldo no estoque SILOMS por unidade na data do relatório). Não indica de onde o item virá; '
+                      'devolver, saldo utilizável no TSAU por unidade na data do estoque SILOMS). "A confirmar" = utilizável em outros '
+                      'setores (TSAU2, ESUP, SUTI...), ainda não confirmado como disponível. TSAM (estoque de reparo) não conta. Não indica de onde o item virá; '
                       '"-" não significa que nada foi feito. Reparáveis ficam fora da cobrança de devolução.', tamanho=7, cor=rp.CINZA)
 
         if not r["supridos"].empty:

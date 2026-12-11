@@ -61,7 +61,7 @@ class MontagemTest(unittest.TestCase):
             "estoque": pd.DataFrame({
                 "pn": ["BOLT-1", "BOLT-1", "ENGINE", "OUTRO"],
                 "unidade": ["CLA", "BAMN", "PAMA SP", "BABE"],
-                "setor": ["TSAU", "TSAU2", "TSAM", "TSAU"],
+                "setor": ["TSAU", "TSAU2", "TSAM", "TSAU"],  # TSAU2 não conta como disponível
                 "tipo_saldo": ["Utilizável", "Utilizável", "Reparável", "Utilizável"],
                 "quantidade": [5, 12, 3, 1],
             }),
@@ -106,9 +106,12 @@ class MontagemTest(unittest.TestCase):
         r = self._calcular()["2728"]
         it = r["itens"].set_index("pn")
         self.assertEqual(r["data_estoque"], "18/11/2026")
-        self.assertEqual(it.loc["BOLT-1", "o_que_tem"], "Estoque SILOMS 18/11/2026: BAMN 12 · CLA 5")
-        self.assertIn("Reparável em estoque 18/11/2026: PAMA SP 3", it.loc["ENGINE", "o_que_tem"])
-        self.assertEqual(r["pns_estoque"], 1)  # só utilizável conta
+        self.assertEqual(it.loc["BOLT-1", "o_que_tem"],
+                         "Disponível no TSAU (estoque SILOMS 18/11/2026): CLA 5 · "
+                         "A confirmar, outros setores (18/11/2026): BAMN TSAU2 12")
+        self.assertNotIn("TSAM", it.loc["ENGINE", "o_que_tem"])   # TSAM não está disponível
+        self.assertEqual(it.loc["ENGINE", "estoque_rep"], 3)       # mas fica contado para a ficha
+        self.assertEqual(r["pns_estoque"], 1)
 
     def test_pdf_gera(self):
         prog = self._calcular()

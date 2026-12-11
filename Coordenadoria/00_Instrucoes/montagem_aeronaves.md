@@ -34,8 +34,14 @@ montagem" leva à tela da aeronave. Depois vem uma área irmã de
 6. **Referência dos dados:** a tela e o PDF dizem "Informações disponíveis em dd/mm/aaaa (base SILOMS trabalhável)" (`base_referencia` na configuração).
 7. **Módulo II:** o Orçamento 06/26 tem a observação de que o saldo do Módulo II não comporta a compra de todo o material faltante por orçamento (campo `observacao`).
 8. **Estoque SILOMS:** entra em "O que já tem", sempre com a data do relatório.
-   - "Estoque SILOMS dd/mm/aaaa: PAMA LS 4 · CLA 1" mostra o saldo utilizável por unidade.
-   - "Reparável em estoque dd/mm/aaaa: …" mostra o saldo reparável, à parte.
+   - **Regra do Wallace (11/12/2026):** "só conseguimos coisas do TSAU utilizável; TSAM não está disponível; TSAU2 não sei; ESUP talvez; deixa escrito".
+   - "Disponível no TSAU (estoque SILOMS dd/mm/aaaa): CLA 79 · PAMA LS 4" mostra o saldo utilizável do setor TSAU por unidade. É o único que conta como disponível (indicador e filtro).
+   - "A confirmar, outros setores (dd/mm/aaaa): BAMN TSAU2 188 · BANT ESUP 1" mostra o utilizável de outros setores (TSAU2, ESUP, SUTI…), escrito com o setor e ainda não confirmado como disponível.
+   - **Situação dos setores:**
+     - TSAU2: não se sabe se está disponível.
+     - ESUP: talvez esteja.
+     - SUTI e os demais: ainda sem posição.
+   - TSAM (estoque de reparo, saldo "Reparável") fica de fora. Aparece só na tabela da ficha do PN, como referência.
    - A data é a "Obtido em" do relatório, diferente da data da RAC. O relatório traz essa hora em UTC; o extrator converte para Brasília (UTC-3). O arquivo de 11/12/2026 diz "21:00:42", mas foi baixado às 18h00. A tela e o PDF mostram as duas: "Informações disponíveis em … (base SILOMS trabalhável); estoque SILOMS de …".
    - Na ficha do PN aparece o detalhe por unidade, setor e tipo de saldo.
 9. **Preço do SILOMS** (aba Relat. SILOMS) aparece só como referência interna na tela e na ficha do PN. **Não vai para o PDF.**

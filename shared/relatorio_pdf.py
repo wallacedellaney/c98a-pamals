@@ -304,6 +304,88 @@ class RelatorioPDF(FPDF):
             self.cell(30, 5, "% montada")
         self.ln(6)
 
+    def grafico_evolucao_montagem(self, datas, faltando, identificados, marcas, rotulos, altura=44):
+        """Evolução da montagem: linha "já faltaram (acumulado)" (ciano) e "faltando"
+        (âmbar), com a faixa entre elas em verde (= já supridos). Eixo X com uma marca
+        por mês (rótulos em português) e eixo Y a partir de zero."""
+        if not len(datas):
+            return
+        datas = [pd.Timestamp(d) for d in datas]
+        x0, y0 = self.l_margin + 9, self.get_y() + 3
+        largura = self.w - self.l_margin - self.r_margin - 34
+        inicio, fim = datas[0], datas[-1]
+        total_dias = max((fim - inicio).days, 1)
+        maximo = max(max(identificados), 1)
+        passo_y = 10 if maximo > 30 else 5
+        topo = ((int(maximo) // passo_y) + 1) * passo_y
+
+        def px(d):
+            return x0 + largura * (pd.Timestamp(d) - inicio).days / total_dias
+
+        def py(v):
+            return y0 + altura - altura * v / topo
+
+        # grade horizontal e rótulos do eixo Y
+        self.set_font("Helvetica", "", 6.5)
+        self.set_text_color(*CINZA)
+        self.set_draw_color(*LINHA)
+        self.set_line_width(0.15)
+        for v in range(0, topo + 1, passo_y):
+            self.line(x0, py(v), x0 + largura, py(v))
+            self.set_xy(self.l_margin, py(v) - 1.5)
+            self.cell(8, 3, str(v), align="R")
+        # marcas mensais
+        for m, rot in zip(marcas, rotulos):
+            if inicio <= pd.Timestamp(m) <= fim:
+                self.set_draw_color(*LINHA)
+                self.line(px(m), y0, px(m), y0 + altura)
+                self.set_xy(px(m) - 8, y0 + altura + 1)
+                self.cell(16, 3, texto(rot), align="C")
+
+        # faixa verde entre as duas linhas (degraus)
+        self.set_fill_color(205, 233, 214)
+        for i in range(len(datas) - 1):
+            xa, xb = px(datas[i]), px(datas[i + 1])
+            ya, yb = py(identificados[i]), py(faltando[i])
+            if yb > ya and xb > xa:
+                self.rect(xa, ya, xb - xa + 0.25, yb - ya, style="F")  # +0,25 mm: sem frestas brancas
+
+        def degraus(valores, cor, espessura):
+            self.set_draw_color(*cor)
+            self.set_line_width(espessura)
+            for i in range(len(datas) - 1):
+                xa, xb = px(datas[i]), px(datas[i + 1])
+                self.line(xa, py(valores[i]), xb, py(valores[i]))
+                self.line(xb, py(valores[i]), xb, py(valores[i + 1]))
+
+        degraus(identificados, CYAN, 0.6)
+        degraus(faltando, AMBER, 0.9)
+        # valores finais à direita
+        self.set_font("Helvetica", "B", 7)
+        self.set_text_color(*CYAN)
+        self.set_xy(px(fim) + 1.5, py(identificados[-1]) - 3.2)
+        self.cell(24, 3, f"{int(identificados[-1])} já faltaram")
+        self.set_text_color(*AMBER)
+        self.set_xy(px(fim) + 1.5, py(faltando[-1]) + 0.4)
+        self.cell(24, 3, f"{int(faltando[-1])} faltando")
+        # legenda
+        self.set_y(y0 + altura + 6)
+        self.set_font("Helvetica", "", 7)
+        self.set_text_color(*TEXTO)
+        for rotulo, cor, tipo in (("Faltando", AMBER, "linha"), ("Já faltaram (acumulado)", CYAN, "linha"),
+                                  ("Já supridos (faixa verde)", (205, 233, 214), "area")):
+            x = self.get_x()
+            if tipo == "linha":
+                self.set_draw_color(*cor)
+                self.set_line_width(0.8)
+                self.line(x, self.get_y() + 2.5, x + 5, self.get_y() + 2.5)
+            else:
+                self.set_fill_color(*cor)
+                self.rect(x, self.get_y() + 1, 5, 3, style="F")
+            self.set_x(x + 6)
+            self.cell(self.get_string_width(texto(rotulo)) + 6, 5, texto(rotulo))
+        self.ln(6)
+
     def caixa_alerta(self, titulo, linhas):
         self.set_fill_color(253, 244, 228)
         self.set_draw_color(*AMBER)
