@@ -160,11 +160,11 @@ matricula,dia,fim_de_semana,montada
 2719,4,False,0.0
 2719,5,True,0.0
 2719,6,True,0.0
-2719,7,False,0.0
-2719,8,False,0.0
-2719,9,False,0.0
-2719,10,False,0.0
-2719,11,False,0.0
+2719,7,False,1.0
+2719,8,False,1.0
+2719,9,False,1.0
+2719,10,False,1.0
+2719,11,False,1.0
 2719,12,True,
 2719,13,True,
 2719,14,False,
@@ -195,7 +195,7 @@ matricula,dia,fim_de_semana,montada
 2720,8,False,0.0
 2720,9,False,0.0
 2720,10,False,0.0
-2720,11,False,0.0
+2720,11,False,1.0
 2720,12,True,
 2720,13,True,
 2720,14,False,
