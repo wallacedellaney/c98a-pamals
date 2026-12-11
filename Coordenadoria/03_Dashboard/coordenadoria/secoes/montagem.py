@@ -239,8 +239,14 @@ def calcular_programa(config, pendencias, historico, montagem):
         if not hist.empty:
             h = hist[hist["matricula"] == matricula]
             acumulado = set()
+            anterior = None
             for data, dia in h.groupby("data"):
                 faltando = set(dia["pn_chave"])
+                # entre um registro e o seguinte: PNs que passaram a faltar (canibalizados /
+                # achados na inspeção) e PNs que saíram da lista (supridos)
+                entraram = len(faltando - anterior) if anterior is not None else 0
+                sairam = len(anterior - faltando) if anterior is not None else 0
+                anterior = faltando
                 acumulado |= faltando
                 for _, r in dia.iterrows():
                     nomes.setdefault(r["pn_chave"], r["nomenclatura"])
@@ -248,7 +254,7 @@ def calcular_programa(config, pendencias, historico, montagem):
                     ultima_vez[r["pn_chave"]] = data
                 serie.append({
                     "data": data, "faltando": len(faltando), "unidades": int(dia["quantidade_faltante"].sum()),
-                    "identificados": len(acumulado),
+                    "identificados": len(acumulado), "entraram": entraram, "sairam": sairam,
                     "pct": 100 * (len(acumulado) - len(faltando)) / len(acumulado) if acumulado else None,
                 })
             identificados |= acumulado
@@ -259,7 +265,7 @@ def calcular_programa(config, pendencias, historico, montagem):
              "ultima_vez_faltando": ultima_vez.get(k)}
             for k in sorted(supridos_chaves)
         ], columns=["pn", "nomenclatura", "categoria", "ultima_vez_faltando"])
-        serie_df = pd.DataFrame(serie, columns=["data", "faltando", "unidades", "identificados", "pct"])
+        serie_df = pd.DataFrame(serie, columns=["data", "faltando", "unidades", "identificados", "entraram", "sairam", "pct"])
 
         n_ident = len(identificados)
         n_falta = len(itens)
@@ -496,6 +502,33 @@ def pct_fim_de_mes(serie):
             for _, r in ultimos.iterrows()]
 
 
+def linha_do_tempo_mensal(serie):
+    """PNs faltando mês a mês (pedido do Wallace, 11/12/2026: "a quantidade de PNs
+    faltando por linha do tempo, que foi aumentando, o pessoal foi canibalizando").
+    Uma linha por mês: faltando no fim do mês, quantos passaram a faltar no mês
+    (canibalizados ou achados na inspeção), quantos saíram (supridos), unidades e %.
+    O primeiro registro (06/07/2026) não conta como "passou a faltar": é o ponto de partida."""
+    if serie is None or serie.empty:
+        return pd.DataFrame(columns=["mes", "faltando", "entraram", "sairam", "unidades", "pct", "inicio"])
+    s = serie.sort_values("data").copy()
+    s["periodo"] = pd.to_datetime(s["data"]).dt.to_period("M")
+    linhas = []
+    for periodo, grupo in s.groupby("periodo"):
+        ultimo = grupo.iloc[-1]
+        linhas.append({
+            "mes": rotulo_mes(ultimo["data"]),
+            "faltando": int(ultimo["faltando"]),
+            "entraram": int(grupo["entraram"].sum()),
+            "sairam": int(grupo["sairam"].sum()),
+            "unidades": int(ultimo["unidades"]),
+            "pct": float(ultimo["pct"]) if pd.notna(ultimo["pct"]) else None,
+            "inicio": None,
+        })
+    primeiro = s.iloc[0]
+    linhas[0]["inicio"] = (pd.Timestamp(primeiro["data"]).strftime("%d/%m/%Y"), int(primeiro["faltando"]))
+    return pd.DataFrame(linhas)
+
+
 def _grafico_evolucao(serie):
     """Duas linhas (pedido do Wallace, 11/12/2026: "tá difícil de ver, os meses estão ruins"):
     PNs que já faltaram (acumulado) e PNs faltando. A faixa entre elas = já supridos.
@@ -672,6 +705,24 @@ def detalhe(dados, matricula):
                         f'(já supridos ÷ já faltaram)</div>'
                         f'<div class="mtg-kpis" style="grid-template-columns:repeat({len(meses)},minmax(0,1fr))">{celulas}</div>',
                         unsafe_allow_html=True)
+        tempo = linha_do_tempo_mensal(r["serie"])
+        if not tempo.empty:
+            st.markdown("###### PNs faltando ao longo do tempo")
+            data_ini, qtd_ini = tempo.iloc[0]["inicio"]
+            st.caption(f"Em {data_ini}, início do registro da RAC, já faltavam {qtd_ini} PNs. "
+                       "\"Passaram a faltar\" = PNs que entraram na lista no mês (canibalizados ou achados na inspeção); "
+                       "\"Supridos\" = PNs que saíram da lista no mês.")
+            st.dataframe(
+                pd.DataFrame({
+                    "Mês": tempo["mes"],
+                    "PNs faltando (fim do mês)": tempo["faltando"],
+                    "Passaram a faltar no mês": tempo["entraram"].map(lambda v: f"+{v}" if v else "0"),
+                    "Supridos no mês": tempo["sairam"].map(lambda v: f"−{v}" if v else "0"),
+                    "Unidades faltando": tempo["unidades"],
+                    "% montada": tempo["pct"].map(lambda v: "—" if v is None else f"{v:.0f}%"),
+                }),
+                hide_index=True, width="stretch",
+            )
 
     st.markdown("##### PNs que faltam")
     aberto = st.session_state.get("mtg_ver_faltantes", False)
@@ -794,6 +845,22 @@ def gerar_pdf(programa, unidades, so_matricula=None):
             pdf.grafico_evolucao_montagem(list(serie["data"]), list(serie["faltando"]), list(serie["identificados"]),
                                           marcas, rotulos)
             pdf.faixa_meses(pct_fim_de_mes(serie))
+            tempo = linha_do_tempo_mensal(serie)
+            if not tempo.empty:
+                data_ini, qtd_ini = tempo.iloc[0]["inicio"]
+                pdf.secao("PNs faltando ao longo do tempo")
+                pdf.tabela(pd.DataFrame({
+                    "Mês": tempo["mes"],
+                    "PNs faltando (fim do mês)": tempo["faltando"],
+                    "Passaram a faltar no mês": tempo["entraram"].map(lambda v: f"+{v}" if v else "0"),
+                    "Supridos no mês": tempo["sairam"].map(lambda v: f"−{v}" if v else "0"),
+                    "Unidades faltando": tempo["unidades"],
+                    "% montada": tempo["pct"].map(lambda v: "—" if v is None else f"{v:.0f}%"),
+                }), larguras=[14, 28, 28, 22, 22, 16],
+                    alinhamentos=["LEFT", "CENTER", "CENTER", "CENTER", "CENTER", "CENTER"])
+                pdf.paragrafo(f"Em {data_ini}, início do registro da RAC, já faltavam {qtd_ini} PNs. "
+                              '"Passaram a faltar" = PNs que entraram na lista no mês (canibalizados ou achados na '
+                              'inspeção); "Supridos" = PNs que saíram da lista no mês.', tamanho=6.3, cor=rp.SECONDARY)
 
         pdf.secao(f"PNs que faltam · {r['faltam']}")
         it = r["itens"]

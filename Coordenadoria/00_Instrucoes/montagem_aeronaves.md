@@ -47,6 +47,18 @@ montagem" leva à tela da aeronave. Depois vem uma área irmã de
    - Na ficha do PN aparece o detalhe por unidade, setor e tipo de saldo.
 9. **Preço do SILOMS** (aba Relat. SILOMS) aparece só como referência interna na tela e na ficha do PN. **Não vai para o PDF.**
 
+## Linha do tempo dos PNs faltando (11/12/2026)
+
+Pedido do Wallace: "a quantidade de PNs faltando por linha do tempo, que foi aumentando; o pessoal foi canibalizando".
+
+Abaixo do gráfico de evolução (tela e PDF) há uma tabela por mês com:
+- os PNs faltando no fim do mês;
+- quantos **passaram a faltar** no mês (canibalizados ou achados na inspeção);
+- quantos foram **supridos** (saíram da lista);
+- as unidades faltando e o % montado.
+
+O primeiro registro (06/07/2026) é o ponto de partida e não conta como "passou a faltar". A conta é registro a registro do `historico_rac.csv`.
+
 ## De onde vem cada dado
 
 | Dado | Fonte | Atualização |

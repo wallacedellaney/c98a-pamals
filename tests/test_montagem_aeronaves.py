@@ -112,6 +112,16 @@ class MontagemTest(unittest.TestCase):
         self.assertEqual(it.loc["ENGINE", "estoque_rep"], 3)       # mas fica contado para a ficha
         self.assertEqual(r["pns_estoque"], 1)
 
+    def test_linha_do_tempo_mensal(self):
+        r = self._calcular()["2728"]
+        tempo = montagem.linha_do_tempo_mensal(r["serie"])
+        self.assertEqual(list(tempo["mes"]), ["jul/26", "ago/26", "dez/26"])
+        self.assertEqual(tempo.iloc[0]["inicio"], ("06/07/2026", 3))  # ponto de partida, não conta como "entrou"
+        # ago: entrou CAP-1, saiu OLD-R; dez: entraram BOLT-1 e ENGINE, saiu OLD-1
+        self.assertEqual(list(tempo["entraram"]), [0, 1, 2])
+        self.assertEqual(list(tempo["sairam"]), [0, 1, 1])
+        self.assertEqual(list(tempo["faltando"]), [3, 3, 4])
+
     def test_pdf_gera(self):
         prog = self._calcular()
         pdf = montagem.gerar_pdf(prog, {"2728": "1º/5º GAV", "2730": "7º ETA"})
