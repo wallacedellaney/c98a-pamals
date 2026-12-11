@@ -19,3 +19,6 @@ Coordenadoria/01_Bases_Originais/Motores/MOTORES_C98.xlsx
 Coordenadoria/01_Bases_Originais/Vencimentos/Vencimentos_C-98U8.xlsx
 Projetos/01_Bases_Originais/MTA/MTA - Acompanhamento e Solicitacoes (Google Sheets).xlsx
 Coordenadoria/01_Bases_Originais/RAC/Analise critica de emergencias C-98 2026 (Google Sheets).xlsx
+# Relatório de estoque SILOMS bruto (repositório público): só a versão filtrada
+# para os PNs da RAC vai para 02_Dados_Tratados/estoque_siloms.xlsx (2026-12-11).
+Coordenadoria/01_Bases_Originais/Estoque_SILOMS/

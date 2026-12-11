@@ -151,7 +151,8 @@ def carregar_montagem():
     sem importar o pacote do Contrato 005. Cada parte que faltar volta vazia,
     nunca derruba a RAC."""
     resultado = {"config": None, "categorias": pd.DataFrame(), "siloms": pd.DataFrame(),
-                 "devolucoes": pd.DataFrame(), "erros": [], "mtime": None}
+                 "devolucoes": pd.DataFrame(), "estoque": pd.DataFrame(), "estoque_meta": {},
+                 "erros": [], "mtime": None}
     try:
         if MONTAGEM_CONFIG.exists():
             resultado["config"] = _ler_json(str(MONTAGEM_CONFIG), MONTAGEM_CONFIG.stat().st_mtime)
@@ -168,6 +169,17 @@ def carregar_montagem():
             resultado["mtime"] = mtime
     except Exception as e:  # noqa: BLE001
         resultado["erros"].append(f"categorias/SILOMS: {e}")
+
+    estoque = DADOS_TRATADOS / "estoque_siloms.xlsx"
+    try:
+        if estoque.exists():
+            mtime = estoque.stat().st_mtime
+            resultado["estoque"] = _ler_excel(str(estoque), mtime, sheet_name="Estoque",
+                                              dtype={"pn": str, "pn_chave": str, "cff": str})
+            meta = _ler_excel(str(estoque), mtime, sheet_name="Meta", dtype=str)
+            resultado["estoque_meta"] = meta.iloc[0].to_dict() if not meta.empty else {}
+    except Exception as e:  # noqa: BLE001
+        resultado["erros"].append(f"estoque SILOMS: {e}")
 
     try:
         if DEVOLUCOES_005.exists():

@@ -212,6 +212,15 @@ def main():
     except Exception as e:  # noqa: BLE001 — complemento opcional
         inconsistencias.append(f"Complementos da montagem (Pns/Relat. SILOMS) não extraídos: {e}")
 
+    # Estoque SILOMS (U8) para a Montagem — mesmo princípio: nunca derruba a RAC.
+    try:
+        import extrair_estoque_siloms
+        resultado = extrair_estoque_siloms.processar_local(df_pendencias["pn"].tolist())
+        if resultado is not None:
+            gerados.append(str(extrair_estoque_siloms.DESTINO))
+    except Exception as e:  # noqa: BLE001 — complemento opcional
+        inconsistencias.append(f"Estoque SILOMS da montagem não processado: {e}")
+
     registrar_log(
         nome_execucao="extrair_rac",
         arquivos_lidos=[str(FONTE)],
@@ -250,6 +259,11 @@ def atualizar_do_drive():
         conteudo = drive_sync.baixar_arquivo(DRIVE_FILE_ID, exportar_como=drive_sync.XLSX_MIME)
         FONTE.parent.mkdir(parents=True, exist_ok=True)
         FONTE.write_bytes(conteudo)
+        try:  # estoque SILOMS da montagem: opcional, nunca derruba a RAC
+            import extrair_estoque_siloms
+            extrair_estoque_siloms.baixar_mais_recente()
+        except Exception as e:  # noqa: BLE001
+            print(f"Estoque SILOMS não baixado: {e}")
         df_aeronaves, df_pendencias = main()
         _registrar_historico(df_pendencias)
         estado.atualizar_estado(

@@ -33,7 +33,12 @@ montagem" leva à tela da aeronave. Depois vem uma área irmã de
    - A tela avisa quando um PN com orçamento solicitado também é devido pela VEE ONE. Exemplo: as mangueiras AE3663163K0600 e AE3663161E0113 do Orçamento 06/26.
 6. **Referência dos dados:** a tela e o PDF dizem "Informações disponíveis em dd/mm/aaaa (base SILOMS trabalhável)" (`base_referencia` na configuração).
 7. **Módulo II:** o Orçamento 06/26 tem a observação de que o saldo do Módulo II não comporta a compra de todo o material faltante por orçamento (campo `observacao`).
-8. **Preço do SILOMS** (aba Relat. SILOMS) aparece só como referência interna na tela e na ficha do PN. **Não vai para o PDF.**
+8. **Estoque SILOMS:** entra em "O que já tem", sempre com a data do relatório.
+   - "Estoque SILOMS dd/mm/aaaa: PAMA LS 4 · CLA 1" mostra o saldo utilizável por unidade.
+   - "Reparável em estoque dd/mm/aaaa: …" mostra o saldo reparável, à parte.
+   - A data é a "Obtido em" do relatório, diferente da data da RAC. A tela e o PDF mostram as duas: "Informações disponíveis em … (base SILOMS trabalhável); estoque SILOMS de …".
+   - Na ficha do PN aparece o detalhe por unidade, setor e tipo de saldo.
+9. **Preço do SILOMS** (aba Relat. SILOMS) aparece só como referência interna na tela e na ficha do PN. **Não vai para o PDF.**
 
 ## De onde vem cada dado
 
@@ -41,6 +46,7 @@ montagem" leva à tela da aeronave. Depois vem uma área irmã de
 |---|---|---|
 | Faltas por aeronave e histórico | `02_Dados_Tratados/base_rac_tratada.xlsx` e `historico_rac.csv` | Automática (RAC) |
 | Categoria e emergências SILOMS | `02_Dados_Tratados/base_rac_complementar.xlsx` (abas Categorias e SILOMS), gerado pelo `extrair_rac.py` junto com a RAC a partir das abas Pns e Relat. SILOMS | Automática (RAC) |
+| Estoque SILOMS (U8) | `02_Dados_Tratados/estoque_siloms.xlsx` (abas Estoque e Meta). Gerado por `05_Scripts/python/extrair_estoque_siloms.py` a partir do "relatorio-siloms-stock-*" mais recente da pasta Drive `1bW2czO8BixxvW5DTpH_gtvSpf-0R5qGy`. Só os PNs da RAC, porque o repositório é público. A cópia bruta fica fora do Git. | Automática, junto com a RAC (o relatório muda quando sobem um novo no Drive) |
 | O que a VEE ONE deve | `Contrato 005/Dashboard/02_Dados_Tratados/base_devolucoes_tratada.xlsx` | Automática (Devoluções) |
 | Aeronaves do programa, objetivo, prioridade e orçamentos | `01_Bases_Originais/Montagem/montagem_aeronaves.json` | À mão, a pedido do Wallace |
 

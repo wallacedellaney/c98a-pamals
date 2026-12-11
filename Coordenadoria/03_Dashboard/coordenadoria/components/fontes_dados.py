@@ -68,7 +68,7 @@ FONTES = [
     },
     {
         "Informação": "Montagem de aeronaves (RAC)",
-        "De onde vem": "RAC (abas Rac, Pns e Relat. SILOMS) + Devoluções do Contrato 005 + configuração do programa (montagem_aeronaves.json)",
+        "De onde vem": "RAC (abas Rac, Pns e Relat. SILOMS) + estoque SILOMS U8 (relatorio-siloms-stock mais recente no Drive) + Devoluções do Contrato 005 + configuração do programa (montagem_aeronaves.json)",
         "Como é atualizado": "Acompanha a RAC e as Devoluções; aeronaves e orçamentos à mão, a pedido do Wallace",
         "Frequência": "Acompanha as fontes",
         "_chave": None,

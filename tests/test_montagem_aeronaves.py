@@ -58,6 +58,14 @@ class MontagemTest(unittest.TestCase):
                 "quantidade": [1, 1, 9, 0, 1],
                 "numero_ordem": [1, 2, 3, 4, 5],
             }),
+            "estoque": pd.DataFrame({
+                "pn": ["BOLT-1", "BOLT-1", "ENGINE", "OUTRO"],
+                "unidade": ["CLA", "BAMN", "PAMA SP", "BABE"],
+                "setor": ["TSAU", "TSAU2", "TSAM", "TSAU"],
+                "tipo_saldo": ["Utilizável", "Utilizável", "Reparável", "Utilizável"],
+                "quantidade": [5, 12, 3, 1],
+            }),
+            "estoque_meta": {"obtido_em": "18/11/2026 15:14:17"},
         }
 
     def _calcular(self):
@@ -86,10 +94,21 @@ class MontagemTest(unittest.TestCase):
     def test_o_que_ja_tem_so_registra(self):
         it = self._calcular()["2728"]["itens"].set_index("pn")
         self.assertEqual(it.loc["HOSE-1", "o_que_tem"], "Orçamento 06/26 solicitado (2 un.) · VEE ONE deve 2 un.")
-        self.assertEqual(it.loc["ENGINE", "o_que_tem"], "Orçamento 06/26 solicitado (1 un.)")
-        self.assertEqual(it.loc["BOLT-1", "o_que_tem"], montagem.SEM_REGISTRO)
+        self.assertTrue(it.loc["ENGINE", "o_que_tem"].startswith("Orçamento 06/26 solicitado (1 un.)"))
+        self.assertEqual(it.loc["CAP-1", "o_que_tem"], "Orçamento 06/26 solicitado (4 un.)")
+        sem_estoque = dict(self.dados, estoque=pd.DataFrame(), estoque_meta={})
+        it2 = montagem.calcular_programa(self.config, self.pendencias, self.historico, sem_estoque)["2728"]["itens"].set_index("pn")
+        self.assertEqual(it2.loc["BOLT-1", "o_que_tem"], montagem.SEM_REGISTRO)
         r = self._calcular()["2728"]
         self.assertEqual((r["pns_orcamento"], r["pns_vee"], r["un_vee"]), (3, 1, 2))
+
+    def test_estoque_siloms_com_data(self):
+        r = self._calcular()["2728"]
+        it = r["itens"].set_index("pn")
+        self.assertEqual(r["data_estoque"], "18/11/2026")
+        self.assertEqual(it.loc["BOLT-1", "o_que_tem"], "Estoque SILOMS 18/11/2026: BAMN 12 · CLA 5")
+        self.assertIn("Reparável em estoque 18/11/2026: PAMA SP 3", it.loc["ENGINE", "o_que_tem"])
+        self.assertEqual(r["pns_estoque"], 1)  # só utilizável conta
 
     def test_pdf_gera(self):
         prog = self._calcular()
