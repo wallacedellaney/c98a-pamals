@@ -35,8 +35,9 @@ montagem" leva à tela da aeronave. Depois vem uma área irmã de
 7. **Módulo II:** o Orçamento 06/26 tem a observação de que o saldo do Módulo II não comporta a compra de todo o material faltante por orçamento (campo `observacao`).
 8. **Estoque SILOMS:** entra em "O que já tem", sempre com a data do relatório.
    - **Regra do Wallace (11/12/2026):** "só conseguimos coisas do TSAU utilizável; TSAM não está disponível; TSAU2 não sei; ESUP talvez; deixa escrito".
-   - "Disponível no TSAU (estoque SILOMS dd/mm/aaaa): CLA 79 · PAMA LS 4" mostra o saldo utilizável do setor TSAU por unidade. É o único que conta como disponível (indicador e filtro).
-   - "A confirmar, outros setores (dd/mm/aaaa): BAMN TSAU2 188 · BANT ESUP 1" mostra o utilizável de outros setores (TSAU2, ESUP, SUTI…), escrito com o setor e ainda não confirmado como disponível.
+   - "Disponível no TSAU: CLA 79 · PAMA LS 4" mostra o saldo utilizável do setor TSAU por unidade. É o único que conta como disponível (indicador e filtro).
+   - "A confirmar (outros setores): BAMN TSAU2 188 · BANT ESUP 1" mostra o utilizável de outros setores (TSAU2, ESUP, SUTI…), escrito com o setor e ainda não confirmado como disponível.
+   - A data do estoque aparece uma vez, no título da coluna ("O que já tem · estoque SILOMS dd/mm/aaaa"), no topo da tela e no cabeçalho do PDF.
    - **Situação dos setores:**
      - TSAU2: não se sabe se está disponível.
      - ESUP: talvez esteja.
@@ -72,6 +73,10 @@ Editar `montagem_aeronaves.json`:
 O Orçamento 06/26 (montagem do 2728) entrou com os 17 itens da análise de preço (`~/Claude/orcamentos-005/orc06/dados.json`). Valor por item = US$ da VEE ONE × 1,25 × PTAX 5,05 × qtd. O total do orçamento é R$ 440.315,52.
 
 ## PDF ("printar e enviar")
+
+- **Identidade do site** (`Contrato 005/Dashboard/00_Instrucoes/00_BRAND/identidade_visual.md`), pedido do Wallace em 11/12/2026:
+  - fundo escuro, âmbar e ciano, fonte monoespaçada (DejaVu Sans Mono, embutida em `shared/fontes/`), cartões no padrão dos painéis;
+  - a 1ª página abre com o banner da home (`imagens/hero_hangar.jpg`).
 
 Botão **"🖨️ Gerar PDF para enviar"**:
 

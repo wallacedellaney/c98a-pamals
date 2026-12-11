@@ -196,9 +196,9 @@ def calcular_programa(config, pendencias, historico, montagem):
                 tem.append(f"VEE ONE deve {vee} un.")
             est = estoque.get(k, {"util": {}, "conf": {}, "rep": {}})
             if est["util"]:
-                tem.append(f"Disponível no TSAU (estoque SILOMS {dt_estoque}): {_texto_estoque(est['util'])}")
+                tem.append(f"Disponível no TSAU: {_texto_estoque(est['util'])}")
             if est["conf"]:
-                tem.append(f"A confirmar, outros setores ({dt_estoque}): {_texto_estoque(est['conf'])}")
+                tem.append(f"A confirmar (outros setores): {_texto_estoque(est['conf'])}")
             alerta = ""
             if divida_total.get(k, 0) > 0 and orc_qtd > 0 and consumivel:
                 alerta = f"Está no Orçamento {orc_numero} e a VEE ONE já deve este PN"
@@ -709,7 +709,8 @@ def detalhe(dados, matricula):
             column_config={
                 "pn": "PN", "nomenclatura": "Nomenclatura",
                 "quantidade_faltante": st.column_config.NumberColumn("Falta", format="%d"),
-                "categoria": "Categoria", "o_que_tem": "O que já tem",
+                "categoria": "Categoria",
+                "o_que_tem": "O que já tem" + (f" · estoque SILOMS {r['data_estoque']}" if r["data_estoque"] else ""),
             },
         )
         selecionadas = getattr(getattr(evento, "selection", None), "rows", []) or []
@@ -736,55 +737,52 @@ def detalhe(dados, matricula):
 # ---------------------------------------------------------------- PDF ("printar e enviar")
 
 def gerar_pdf(programa, unidades, so_matricula=None):
-    """PDF da montagem com o cabeçalho do site (shared/relatorio_pdf.py):
-    uma página (ou mais) por aeronave. `so_matricula` = só essa aeronave."""
+    """PDF da montagem na identidade do site (shared/relatorio_pdf.py): faixa do
+    hangar na 1ª página, uma seção por aeronave. `so_matricula` = só essa aeronave."""
     from shared import relatorio_pdf as rp
+    from shared import horario
 
     alvo = {m: r for m, r in programa.items() if so_matricula is None or m == str(so_matricula)}
-    titulo = "Montagem de aeronaves" if so_matricula is None else f"Montagem - FAB {so_matricula}"
+    titulo = "Montagem de aeronaves" if so_matricula is None else f"Montagem · FAB {so_matricula}"
     primeiro = next(iter(alvo.values())) if alvo else {}
-    config = primeiro.get("programa_config", {})
-    referencia = _referencia(config, primeiro.get("data_estoque", ""))
-    from shared import horario
-    pdf = rp.RelatorioPDF(area="COORDENADORIA", sigla="CO", titulo=titulo,
-                          subtitulo=f"Dados de {horario.agora_br().strftime('%d/%m/%Y')} (base SILOMS trabalhável)")
-    for matricula, r in alvo.items():
+    dt_estoque = primeiro.get("data_estoque", "")
+    subtitulo = (f"DADOS {horario.agora_br().strftime('%d/%m/%Y')} · BASE SILOMS TRABALHÁVEL"
+                 + (f" · ESTOQUE {dt_estoque}" if dt_estoque else ""))
+    pdf = rp.RelatorioPDF(area="COORDENADORIA", sigla="CO", titulo=titulo, subtitulo=subtitulo)
+    for n, (matricula, r) in enumerate(alvo.items()):
         cfg = r["config"]
-        pdf.add_page()
-        pdf.set_text_color(*rp.TEXTO)
-        pdf.set_font("Helvetica", "B", 15)
-        pdf.cell(0, 7, rp.texto(f"FAB {matricula}"), new_x="LMARGIN", new_y="NEXT")
-        pdf.set_font("Helvetica", "", 8.5)
-        pdf.set_text_color(*rp.CINZA)
-        linha = " - ".join(x for x in (str(unidades.get(matricula) or ""), cfg.get("contrato", ""), cfg.get("objetivo", "")) if x)
-        pdf.multi_cell(0, 4.3, rp.texto(linha), new_x="LMARGIN", new_y="NEXT")
-        pdf.set_text_color(*rp.TEXTO)
-        pdf.set_font("Helvetica", "B", 8)
-        pdf.cell(0, 4.5, rp.texto(referencia), new_x="LMARGIN", new_y="NEXT")
-        y = pdf.get_y() + 2
-        pdf.anel(pdf.l_margin + 2, y, 36, r["pct"])
-        fim = pdf.indicadores(pdf.l_margin + 46, y, pdf.w - pdf.r_margin - pdf.l_margin - 46, [
+        if n == 0 or pdf.get_y() > 60:
+            pdf.add_page()
+        contrato = cfg.get("contrato", "")
+        fora = str(contrato).lower().startswith("fora")
+        linha = " · ".join(x for x in (str(unidades.get(matricula) or ""), cfg.get("objetivo", "")) if x)
+        pdf.titulo_bloco(f"FAB {matricula}", selo=contrato, selo_cor=rp.CRITICAL if fora else rp.CYAN, linha=linha)
+        pdf.ln(2)
+        y = pdf.get_y() + 3
+        pdf.anel(pdf.l_margin + 3, y, 34, r["pct"])
+        fim = pdf.indicadores(pdf.l_margin + 45, y - 3, pdf.w - pdf.r_margin - pdf.l_margin - 45, [
             ("Faltam (PNs)", r["faltam"], rp.AMBER),
             ("Unidades faltando", r["unidades_faltam"], rp.AMBER),
-            ("Já supridos", f'{r["supridos_n"]} de {r["identificados"]}', rp.VERDE),
-            ("Orçamento solicitado (PNs)", r["pns_orcamento"], None),
-            ("VEE ONE deve (PNs)", f'{r["pns_vee"]} ({r["un_vee"]} un.)', rp.CYAN),
-            (f'Disponível no TSAU {r["data_estoque"]}'.strip() + " (PNs)", r["pns_estoque"], rp.VERDE),
+            ("Já supridos", f'{r["supridos_n"]} de {r["identificados"]}', rp.GOOD),
+            ("Orçamento solicitado (PNs)", r["pns_orcamento"], rp.INK),
+            ("VEE ONE deve (PNs)", f'{r["pns_vee"]} · {r["un_vee"]} un.', rp.CYAN),
+            (f'Disponível no TSAU {dt_estoque}'.strip(), f'{r["pns_estoque"]} PNs', rp.GOOD),
         ])
-        pdf.set_y(max(fim, y + 38) + 1)
+        pdf.set_y(max(fim, y + 37) + 1)
         pdf.paragrafo(
-            f"Percentual = PNs já supridos / todos os PNs que já faltaram desde {INICIO_HISTORICO} "
+            f"% montada = PNs já supridos ÷ todos os PNs que já faltaram desde {INICIO_HISTORICO} "
             f"({r['supridos_n']} de {r['identificados']}). Faltam {r['consumiveis_faltam']} consumíveis e "
-            f"{r['reparaveis_faltam']} reparáveis.", tamanho=7.5, cor=rp.CINZA)
+            f"{r['reparaveis_faltam']} reparáveis.", tamanho=6.6, cor=rp.SECONDARY)
+        pdf.ln(1.5)
         for orc in cfg.get("orcamentos", []) or []:
-            pdf.paragrafo(f"Orçamento {orc.get('numero')} - {orc.get('descricao', '')}: "
-                          f"{_fmt_brl(float(orc.get('valor_total_brl') or 0))} ({orc.get('situacao', '')}).", tamanho=7.5)
+            texto_orc = (f"Orçamento {orc.get('numero')} · {orc.get('descricao', '')}: "
+                         f"{_fmt_brl(float(orc.get('valor_total_brl') or 0))} — {orc.get('situacao', '')}.")
             if orc.get("observacao"):
-                pdf.paragrafo(orc["observacao"], tamanho=8, estilo="B")
+                texto_orc += f"\n{orc['observacao']}"
+            pdf.nota(texto_orc, cor=rp.AMBER)
         if not r["alertas"].empty:
-            pdf.ln(1)
-            pdf.caixa_alerta("PNs com orçamento solicitado que a VEE ONE também deve:", [
-                f"{a['pn']} {a['nomenclatura']}: {int(a['vee_deve_total_pn'])} un. devidas; "
+            pdf.caixa_alerta("PNs com orçamento solicitado que a VEE ONE também deve", [
+                f"{a['pn']} {a['nomenclatura']}: {int(a['vee_deve_total_pn'])} un. devidas · "
                 f"{int(a['orcamento_qtd'])} un. no Orçamento {a['orcamento']}"
                 for _, a in r["alertas"].iterrows()
             ])
@@ -795,35 +793,32 @@ def gerar_pdf(programa, unidades, so_matricula=None):
             marcas, rotulos = marcas_mensais(serie["data"])
             pdf.grafico_evolucao_montagem(list(serie["data"]), list(serie["faltando"]), list(serie["identificados"]),
                                           marcas, rotulos)
-            meses = pct_fim_de_mes(serie)
-            if meses:
-                pdf.paragrafo("% montada no fim de cada mês (já supridos / já faltaram):  "
-                              + "   ".join(f"{m} {p:.0f}% ({sup}/{tot})" for m, p, sup, tot in meses),
-                              tamanho=7.5)
+            pdf.faixa_meses(pct_fim_de_mes(serie))
 
-        pdf.secao(f"PNs que faltam ({r['faltam']})")
+        pdf.secao(f"PNs que faltam · {r['faltam']}")
         it = r["itens"]
         tabela = pd.DataFrame({
             "PN": it["pn"], "Nomenclatura": it["nomenclatura"],
             "Falta": it["quantidade_faltante"].astype(int),
             "Categoria": it["categoria"].map(lambda c: NOME_CATEGORIA.get(c, c)),
-            "O que já tem": it["o_que_tem"],
+            "O que já tem" + (f" · estoque SILOMS {dt_estoque}" if dt_estoque else ""): it["o_que_tem"],
         })
-        pdf.tabela(tabela, larguras=[25, 38, 9, 19, 69],
-                   alinhamentos=["LEFT", "LEFT", "CENTER", "LEFT", "LEFT"], max_len=200)
-        pdf.paragrafo('"O que já tem" registra o que existe hoje (orçamento solicitado, material que a VEE ONE deve '
-                      'devolver, saldo utilizável no TSAU por unidade na data do estoque SILOMS). "A confirmar" = utilizável em outros '
-                      'setores (TSAU2, ESUP, SUTI...), ainda não confirmado como disponível. TSAM (estoque de reparo) não conta. Não indica de onde o item virá; '
-                      '"-" não significa que nada foi feito. Reparáveis ficam fora da cobrança de devolução.', tamanho=7, cor=rp.CINZA)
+        pdf.tabela(tabela, larguras=[25, 36, 9, 19, 71],
+                   alinhamentos=["LEFT", "LEFT", "CENTER", "LEFT", "LEFT"], max_len=220)
+        pdf.paragrafo('"O que já tem" registra o que existe hoje: orçamento solicitado, material que a VEE ONE deve '
+                      'devolver e saldo utilizável no TSAU por unidade, na data do estoque SILOMS. "A confirmar" = '
+                      'utilizável em outros setores (TSAU2, ESUP, SUTI…), ainda não confirmado como disponível. TSAM '
+                      '(estoque de reparo) não conta. Não indica de onde o item virá; "—" não significa que nada foi '
+                      'feito. Reparáveis ficam fora da cobrança de devolução.', tamanho=6.3, cor=rp.SECONDARY)
 
         if not r["supridos"].empty:
-            pdf.secao(f"PNs já supridos ({r['supridos_n']})")
+            pdf.secao(f"PNs já supridos · {r['supridos_n']}")
             sup = r["supridos"].copy()
             sup["ultima_vez_faltando"] = pd.to_datetime(sup["ultima_vez_faltando"]).dt.strftime("%d/%m/%Y")
             pdf.tabela(sup.rename(columns={"pn": "PN", "nomenclatura": "Nomenclatura", "categoria": "Categoria",
                                            "ultima_vez_faltando": "Último dia em que faltava"}), larguras=[30, 55, 25, 30])
-        pdf.paragrafo("Fonte: RAC (Análise crítica de emergências C-98 2026), SILOMS e planilha Devoluções do Contrato 005.",
-                      tamanho=7, cor=rp.CINZA)
+        pdf.paragrafo("Fontes: RAC (Análise crítica de emergências C-98 2026), SILOMS (base trabalhável e estoque) "
+                      "e planilha Devoluções do Contrato 005.", tamanho=6.3, cor=rp.SECONDARY)
     return pdf.bytes()
 
 

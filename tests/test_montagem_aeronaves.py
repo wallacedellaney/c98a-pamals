@@ -107,8 +107,7 @@ class MontagemTest(unittest.TestCase):
         it = r["itens"].set_index("pn")
         self.assertEqual(r["data_estoque"], "18/11/2026")
         self.assertEqual(it.loc["BOLT-1", "o_que_tem"],
-                         "Disponível no TSAU (estoque SILOMS 18/11/2026): CLA 5 · "
-                         "A confirmar, outros setores (18/11/2026): BAMN TSAU2 12")
+                         "Disponível no TSAU: CLA 5 · A confirmar (outros setores): BAMN TSAU2 12")
         self.assertNotIn("TSAM", it.loc["ENGINE", "o_que_tem"])   # TSAM não está disponível
         self.assertEqual(it.loc["ENGINE", "estoque_rep"], 3)       # mas fica contado para a ficha
         self.assertEqual(r["pns_estoque"], 1)
