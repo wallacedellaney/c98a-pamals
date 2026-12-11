@@ -223,7 +223,7 @@ def calcular_programa(config, pendencias, historico, montagem):
         un_orc = int(consumiveis["orcamento_uso"].sum()) if n_falta else 0
         un_sem = int(consumiveis["sem_fonte"].sum()) if n_falta else 0
         resultados[matricula] = {
-            "config": cfg, "itens": itens, "consumiveis": consumiveis, "nao_consumiveis": nao_consumiveis,
+            "config": cfg, "programa_config": config, "itens": itens, "consumiveis": consumiveis, "nao_consumiveis": nao_consumiveis,
             "supridos": supridos, "serie": serie_df, "pct": pct, "identificados": n_ident,
             "supridos_n": len(supridos_chaves), "faltam": n_falta,
             "unidades_faltam": int(consumiveis["quantidade_faltante"].sum()) if n_falta else 0,
@@ -519,7 +519,7 @@ def detalhe(dados, matricula):
         f'<div class="mtg-kpis">{kpis_html}</div></div></div>',
         unsafe_allow_html=True,
     )
-    st.caption(
+    st.caption(_referencia(r["programa_config"]) + " "
         f"Percentual = consumíveis já supridos ÷ todos os consumíveis que já faltaram desde {INICIO_HISTORICO} "
         f"({r['supridos_n']} de {r['identificados']}). Estimativa = preço unitário do SILOMS"
         + (f" ({r['sem_preco']} PN sem preço)" if r["sem_preco"] else "") + "."
@@ -529,6 +529,8 @@ def detalhe(dados, matricula):
     st.plotly_chart(_grafico_fontes(r), width="stretch", config={"displayModeBar": False})
     for orc in cfg.get("orcamentos", []) or []:
         st.caption(f'Orçamento {orc.get("numero")} — {orc.get("descricao", "")}: {_fmt_brl(float(orc.get("valor_total_brl") or 0))} · {orc.get("situacao", "")}')
+        if orc.get("observacao"):
+            st.markdown(f'<div class="mtg-alerta">💰 {html.escape(orc["observacao"])}</div>', unsafe_allow_html=True)
     if not r["alertas"].empty:
         itens = "".join(
             f'<li><b>{html.escape(str(a["pn"]))}</b> {html.escape(str(a["nomenclatura"]))} — {int(a["vee_deve_total_pn"])} un. devidas · '
@@ -605,6 +607,14 @@ def detalhe(dados, matricula):
 
 # ---------------------------------------------------------------- PDF ("printar e enviar")
 
+def _referencia(config):
+    """Texto de referência dos dados (pedido do Wallace, 11/12/2026: "fala que são
+    as informações disponíveis hoje: base SILOMS trabalhável e a data de hoje")."""
+    from shared import horario
+    base = (config or {}).get("base_referencia") or "base SILOMS trabalhável"
+    return f"Informações disponíveis em {horario.agora_br().strftime('%d/%m/%Y')} ({base})."
+
+
 def gerar_pdf(programa, unidades, so_matricula=None):
     """PDF da montagem com o cabeçalho do site (shared/relatorio_pdf.py):
     uma página (ou mais) por aeronave. `so_matricula` = só essa aeronave."""
@@ -612,7 +622,10 @@ def gerar_pdf(programa, unidades, so_matricula=None):
 
     alvo = {m: r for m, r in programa.items() if so_matricula is None or m == str(so_matricula)}
     titulo = "Montagem de aeronaves" if so_matricula is None else f"Montagem - FAB {so_matricula}"
-    pdf = rp.RelatorioPDF(area="COORDENADORIA", sigla="CO", titulo=titulo)
+    config = next(iter(alvo.values()))["programa_config"] if alvo else {}
+    referencia = _referencia(config)
+    pdf = rp.RelatorioPDF(area="COORDENADORIA", sigla="CO", titulo=titulo,
+                          subtitulo=referencia.rstrip(".").replace("Informações disponíveis em", "Dados de"))
     cores = {FONTE_VEE: rp.CYAN, FONTE_ORC: rp.AMBER, FONTE_SEM: rp.VERMELHO}
     for matricula, r in alvo.items():
         cfg = r["config"]
@@ -624,6 +637,9 @@ def gerar_pdf(programa, unidades, so_matricula=None):
         pdf.set_text_color(*rp.CINZA)
         linha = " - ".join(x for x in (str(unidades.get(matricula) or ""), cfg.get("contrato", ""), cfg.get("objetivo", "")) if x)
         pdf.multi_cell(0, 4.3, rp.texto(linha), new_x="LMARGIN", new_y="NEXT")
+        pdf.set_text_color(*rp.TEXTO)
+        pdf.set_font("Helvetica", "B", 8)
+        pdf.cell(0, 4.5, rp.texto(referencia), new_x="LMARGIN", new_y="NEXT")
         y = pdf.get_y() + 2
         pdf.anel(pdf.l_margin + 2, y, 36, r["pct"])
         fim = pdf.indicadores(pdf.l_margin + 46, y, pdf.w - pdf.r_margin - pdf.l_margin - 46, [
@@ -645,6 +661,8 @@ def gerar_pdf(programa, unidades, so_matricula=None):
         for orc in cfg.get("orcamentos", []) or []:
             pdf.paragrafo(f"Orçamento {orc.get('numero')} - {orc.get('descricao', '')}: "
                           f"{_fmt_brl(float(orc.get('valor_total_brl') or 0))} ({orc.get('situacao', '')}).", tamanho=7.5)
+            if orc.get("observacao"):
+                pdf.paragrafo(orc["observacao"], tamanho=8, estilo="B")
         if not r["alertas"].empty:
             pdf.ln(1)
             pdf.caixa_alerta("PNs que estão no orçamento, mas a VEE ONE já deve:", [

@@ -134,7 +134,8 @@
        "valor_unit_usd_empresa": 165.0,
        "valor_total_brl": 2083.12
       }
-     ]
+     ],
+     "observacao": "O saldo do Módulo II não comporta a compra de todo o material faltante por orçamento."
     }
    ]
   },
@@ -145,5 +146,6 @@
    "objetivo": "Montar para incluir no contrato.",
    "orcamentos": []
   }
- ]
+ ],
+ "base_referencia": "base SILOMS trabalhável"
 }
