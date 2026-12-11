@@ -70,13 +70,26 @@ def ler_relatorio(caminho):
     return df, obtido_em
 
 
+def obtido_em_brasilia(texto):
+    """O "Obtido em" do relatório vem em UTC (o arquivo de 11/12/2026 baixado às
+    18h00 diz "21:00:42", igual ao nome relatorio-siloms-stock-20261211-210042).
+    Converte para o horário de Brasília (UTC-3, sem horário de verão)."""
+    from datetime import datetime, timedelta
+    try:
+        utc = datetime.strptime(texto.strip(), "%d/%m/%Y %H:%M:%S")
+    except ValueError:
+        return texto
+    return (utc - timedelta(hours=3)).strftime("%d/%m/%Y %H:%M:%S")
+
+
 def processar(pns_rac, caminho=FONTE_LOCAL, arquivo_origem=None):
     """Filtra o estoque para os PNs da RAC e grava estoque_siloms.xlsx."""
     df, obtido_em = ler_relatorio(caminho)
     chaves = {chave_pn(p) for p in pns_rac}
     filtrado = df[df["pn_chave"].isin(chaves)].copy()
     meta = pd.DataFrame([{
-        "obtido_em": obtido_em,
+        "obtido_em": obtido_em_brasilia(obtido_em),
+        "obtido_em_utc_relatorio": obtido_em,
         "arquivo": arquivo_origem or caminho.name,
         "linhas_relatorio": len(df),
         "linhas_rac": len(filtrado),

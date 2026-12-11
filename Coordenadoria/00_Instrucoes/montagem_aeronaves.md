@@ -36,7 +36,7 @@ montagem" leva à tela da aeronave. Depois vem uma área irmã de
 8. **Estoque SILOMS:** entra em "O que já tem", sempre com a data do relatório.
    - "Estoque SILOMS dd/mm/aaaa: PAMA LS 4 · CLA 1" mostra o saldo utilizável por unidade.
    - "Reparável em estoque dd/mm/aaaa: …" mostra o saldo reparável, à parte.
-   - A data é a "Obtido em" do relatório, diferente da data da RAC. A tela e o PDF mostram as duas: "Informações disponíveis em … (base SILOMS trabalhável); estoque SILOMS de …".
+   - A data é a "Obtido em" do relatório, diferente da data da RAC. O relatório traz essa hora em UTC; o extrator converte para Brasília (UTC-3). O arquivo de 11/12/2026 diz "21:00:42", mas foi baixado às 18h00. A tela e o PDF mostram as duas: "Informações disponíveis em … (base SILOMS trabalhável); estoque SILOMS de …".
    - Na ficha do PN aparece o detalhe por unidade, setor e tipo de saldo.
 9. **Preço do SILOMS** (aba Relat. SILOMS) aparece só como referência interna na tela e na ficha do PN. **Não vai para o PDF.**
 
