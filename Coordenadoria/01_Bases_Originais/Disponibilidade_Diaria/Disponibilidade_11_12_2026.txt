@@ -1,0 +1,82 @@
+*C-98 - 11/12/2026*
+
+
+*RESUMO:*
+
+
+*Disponibilidade*
+11 D / 15 M
+(08 DI / 03 DO / 04 II / 03 IN / 01 ITR / 08 IS / 01 IP / 01 AD)
+ 
+*Previsão até o final do dia:* 13 D / 17 M
+
+
+*Previsão de disponibilidade semanal*
+
+
+*Disponíveis:* 16
+- 2709, 2720, 2727, 2732, 2743
+
+
+*Montadas:* 17
+- 2720, 2727
+
+
+*Esforço  Aéreo*
+Anual: 10100:00 / 9561:00 / 94,66%
+
+
+*Motores disponíveis:* 18
+
+
+*CLA*
+[ ] 2723 - DI
+
+
+*DACTA II*
+[ ] 2742 - DO
+
+
+*PAMA-LS*
+[ ] 2704 - DO
+[ ] 2706 - IP - 71 APE- DPE: A ser definido.
+[ ] 2724 - AD - Anv em desativação conforme rádio 106/OPGP-3/161026
+[ ] 2726 - IS - 88 AIFP - DPE: A ser definido.
+[ ] 2728 - IN - Em processo de montagem após sinistro - DPE: 26/02/27
+[ ] 2730 - IS - Sem motor e hélice - 41 IPLR - DPE: Aguarda DPE do PAMASP e PAMALS.
+[ ] 2734 - IS - Sem motor e hélice - 70 IPLR - DPE: Aguarda DPE do PAMASP e PAMALS.
+
+
+*1º ETA*
+[ ] 2727 - ITR - AWB 127-0394 6681 desembarcou em 11/12 - DPE: 03 DIAS após chegada dos itens.
+[ ] 2731 - DI
+[ ] 2732 - II - Realizando troca de bicos. - DPE: 11/12
+[ ] 2733 - IS - ANV com AIFP de motor, volume 261381003754/0001 agd transporte no CAN GR. - DPE: 03 DIAS após chegada do item.
+[ ] 2739 - DI
+
+
+*2º ETA*
+[ ] 2703 - DI
+[ ] 2708 - DO
+[ ] 2722 - DI
+[ ] 2729 - IS - Itens recolhidos ao PAMA-SP - 07 IPLR - DPE: 05 DIAS após retorno dos itens.
+
+
+*5º ETA*
+[ ] 2702 - II - Realizando inspeções ID5-15-02/06/07/08/11/ME/MG e 800FH - DPE: 15/01/27
+[ ] 2719 - II - Realizando inspeções ID5-15-06 e 66M - DPE: 18/12
+[ ] 2743 - IN - Motor excedeu parâmetro em voo - DPE: 18/12
+
+
+*6º ETA*
+[ ] 2709 - IN - Agd cura do selante do radome. - DPE: 11/12
+[ ] 2720 - IS - 02 AIFP entregues em 10/12. - DPE: 11/12
+[ ] 2721 - IS - Agd atendimento de 04 AIFP e 04 IPLR - DPE: 18/12
+
+
+*7º ETA*
+[ ] 2736 - DI
+[ ] 2737 - DI
+[ ] 2738 - DI
+[ ] 2740 - IS - Agd retorno do Kit HSI. - DPE: 07 DIAS após chegada dos itens.
+[ ] 2741 - II - Realizando inspeções ID5-05-(0A, 08, 21,11, 10, 02, 20), 100H (MOT) - DPE: 08/01/27
