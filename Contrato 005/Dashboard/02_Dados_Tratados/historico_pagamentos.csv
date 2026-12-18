@@ -4141,7 +4141,8 @@ data_snapshot,tipo_registro,modulo,referencia,numero_recibo,numero_nota_fiscal,v
 2026-12-18,mensal,1.0,JUL/26,,56.0,1629834.48,1629834.48,,Liquidado (NP),NL/CPR,
 2026-12-18,mensal,1.0,AGO/26,,66.0,1675964.21,1675964.21,,Liquidado (NP),,
 2026-12-18,mensal,1.0,SET/26,,71.0,1565507.76,1565507.76,,Liquidado (NP),,
-2026-12-18,mensal,1.0,OUT/26,,78.0,1765575.55,1765575.55,,"Faturado, aguardando liquidação",,
+2026-12-18,mensal,1.0,OUT/26,,78.0,1765575.55,1765575.55,,Liquidado (NP),,
+2026-12-18,mensal,1.0,NOV/26,,90.0,1593886.57,1593886.57,,"Faturado, aguardando liquidação",,
 2026-12-18,orcamento,2.0,Módulo II – Parcial Orçamento 10 (FAB 2728),,402.0,188246.17,188246.17,,Pago (OB),Paga,2025OB002692
 2026-12-18,orcamento,2.0,Módulo II – Orçamento 06 (Hélice),46.0,447.0,112720.77,112720.77,,Liquidado (NP),,
 2026-12-18,orcamento,2.0,Módulo II – Restante do Orçamento 10.2 (FAB 2721),002-004-005,529.0,378307.61,378307.61,,Liquidado (NP),NL/CPR,
@@ -4158,6 +4159,8 @@ data_snapshot,tipo_registro,modulo,referencia,numero_recibo,numero_nota_fiscal,v
 2026-12-18,orcamento,2.0,Módulo II – Orçamento 06/26 (Montagem FAB 2728),,,,,420555.73,Pendente de faturamento,,
 2026-12-18,orcamento,2.0,"Módulo II – Orçamento 07/26 (Kit TKS – FEED SHOE, 9 un)",,,,,19210.32,Pendente de faturamento,,
 2026-12-18,orcamento,2.0,"Módulo II – Orçamento 10/26 (Selantes PS890B2-PT e PR1422A2-PT, 4 un cada)",,,,,17968.0,Pendente de faturamento,,
+2026-12-18,orcamento,2.0,"Módulo II – Orçamento 11/26 (Transporte logístico – afastamento de asa, BABE/BABR)",,,,,,Sem lançamento,,
+2026-12-18,orcamento,2.0,"Módulo II – Orçamento 12/26 (Kit de overhaul de hélice PN P703-01OHKIT, 2 un)",,,,,,Sem lançamento,,
 2026-12-18,orcamento,3.0,Módulo III – Orçamento 17 Manuais,,1465.0,27801.11,27801.11,,Liquidado (NP),NL/CPR,
 2026-12-18,orcamento,3.0,Módulo III – Orçamento 19 GPS,,1882.0,58868.34,58868.34,,"Faturado, aguardando liquidação",,
 2026-12-18,orcamento,3.0,Módulo III – Orçamento 09/26 – Manual ML-C-208-DVD REV 15 (pedido CDCP),,,,,14395.6,Pendente de faturamento,,
