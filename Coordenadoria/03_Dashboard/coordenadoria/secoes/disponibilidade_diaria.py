@@ -588,14 +588,15 @@ def _grafico_evolucao_mes(relatorios):
 def _carregar_percentuais_computo_mensal(ano, mes):
     """Lê os CSVs/resumo que o Cômputo Mensal (Contrato 005) já grava — sem
     importar nenhum script de lá (ver nota em `PASTA_COMPUTO_MENSAL`).
-    Devolve (contratual_df, vee_one_df, n_aeronaves_pontuadas) — os 2
-    primeiros com colunas dia/montada (%), None se o Cômputo Mensal desse
+    Devolve (contratual_df, vee_one_df, com_estoque_df, n_aeronaves_pontuadas)
+    — os 3 primeiros com colunas dia/montada (%), None se o Cômputo Mensal desse
     mês ainda não foi calculado (precisa clicar "Recalcular" no Fechamento
     Mensal, Contrato 005, primeiro); `n_aeronaves_pontuadas` é o total de
     aeronaves "dentro do contrato" naquele mês (None se não achar o resumo)."""
     mes_ref = f"{ano}-{mes:02d}"
     caminho_matriz = PASTA_COMPUTO_MENSAL / f"{mes_ref}_matriz.csv"
     caminho_vee_one = PASTA_COMPUTO_MENSAL / f"{mes_ref}_vee_one.csv"
+    caminho_com_estoque = PASTA_COMPUTO_MENSAL / f"{mes_ref}_com_estoque.csv"
     caminho_resumo = PASTA_COMPUTO_MENSAL / f"{mes_ref}_resumo.json"
 
     contratual = None
@@ -604,6 +605,7 @@ def _carregar_percentuais_computo_mensal(ano, mes):
         contratual = matriz.dropna(subset=["montada"]).groupby("dia")["montada"].mean().mul(100).reset_index()
 
     vee_one = pd.read_csv(caminho_vee_one) if caminho_vee_one.exists() else None
+    com_estoque = pd.read_csv(caminho_com_estoque) if caminho_com_estoque.exists() else None
 
     n_pontuadas = None
     if caminho_resumo.exists():
@@ -611,7 +613,7 @@ def _carregar_percentuais_computo_mensal(ano, mes):
         with open(caminho_resumo, encoding="utf-8") as f:
             n_pontuadas = len(json.load(f).get("aeronaves_pontuadas", []))
 
-    return contratual, vee_one, n_pontuadas
+    return contratual, vee_one, com_estoque, n_pontuadas
 
 
 def _grafico_evolucao_percentual(do_mes, mes_escolhido):
@@ -638,41 +640,53 @@ def _grafico_evolucao_percentual(do_mes, mes_escolhido):
       Cômputo Mensal, ~23) — não filtra quais aeronaves específicas estão
       montadas, só troca o denominador; pode passar de 100% se
       `montadas_hoje` incluir aeronave fora do contrato.
-    - **Contratual** e **VEE ONE real** — vêm prontas do Cômputo Mensal
-      (Contrato 005), só aeronaves "dentro do contrato" (ver
-      `_carregar_percentuais_computo_mensal`)."""
-    st.markdown("##### Evolução no mês — % de aeronaves montadas (geral x contratual x VEE ONE real)")
+    - **Contratual**, **real VEE ONE** e **com estoque** — vêm prontas do
+      Cômputo Mensal (Contrato 005), só aeronaves "dentro do contrato" (ver
+      `_carregar_percentuais_computo_mensal`). Em 2026-12-26 o Wallace pediu
+      5 linhas: "o contratual é o que ela ganha, ou seja, sem estoque. Aí
+      tem o real V1, que é desconsiderando os tempos e movimentos [...] mas
+      ainda é sem estoque. E aí a gente pode fazer o com estoque. Tipo
+      assim, que é dela, mas eu não conto." Ver
+      `calcular_medias_diarias_vee_one` no Cômputo Mensal."""
+    st.markdown("##### Evolução no mês — % de aeronaves montadas (contratual x real VEE ONE x com estoque x geral)")
 
     do_mes = do_mes.copy()
     total_situacao = do_mes[COLUNAS_SITUACAO_RESUMO].sum(axis=1)
     do_mes["pct_geral"] = (100 * do_mes["montadas_hoje"] / total_situacao).where(total_situacao > 0)
 
-    contratual, vee_one, n_pontuadas = _carregar_percentuais_computo_mensal(mes_escolhido.year, mes_escolhido.month)
+    contratual, vee_one, com_estoque, n_pontuadas = _carregar_percentuais_computo_mensal(mes_escolhido.year, mes_escolhido.month)
     if n_pontuadas:
         do_mes["pct_geral_contrato"] = 100 * do_mes["montadas_hoje"] / n_pontuadas
 
     fig = go.Figure()
-    fig.add_trace(go.Scatter(
-        x=do_mes["dia"], y=do_mes["pct_geral"], mode="lines+markers",
-        name="% montadas (geral — todas as aeronaves do relatório)",
-        line=dict(color=CATEGORICA[2]),
-    ))
-    if n_pontuadas:
-        fig.add_trace(go.Scatter(
-            x=do_mes["dia"], y=do_mes["pct_geral_contrato"], mode="lines+markers",
-            name=f"% montadas (geral / aeronaves do contrato, {n_pontuadas})",
-            line=dict(color=CATEGORICA[2], dash="dash"), marker=dict(size=5),
-        ))
     if contratual is not None:
         fig.add_trace(go.Scatter(
             x=contratual["dia"], y=contratual["montada"], mode="lines+markers",
-            name="% montadas (contratual — Cômputo Mensal oficial)", line=dict(color=AMBER),
+            name="Contratual (o que a VEE ONE recebe)", line=dict(color=AMBER, width=3),
         ))
     if vee_one is not None:
         fig.add_trace(go.Scatter(
             x=vee_one["dia"], y=vee_one["montada"], mode="lines+markers",
-            name="% montadas (real VEE ONE)", line=dict(color=CYAN, dash="dot"), marker=dict(size=5),
+            name="Real VEE ONE (sem estoque, desde a abertura)",
+            line=dict(color=CYAN, dash="dot"), marker=dict(size=5),
         ))
+    if com_estoque is not None:
+        fig.add_trace(go.Scatter(
+            x=com_estoque["dia"], y=com_estoque["montada"], mode="lines+markers",
+            name="Com estoque da FAB (é da VEE ONE, não cobrado)",
+            line=dict(color=STATUS["critical"], dash="dashdot"), marker=dict(size=5),
+        ))
+    if n_pontuadas:
+        fig.add_trace(go.Scatter(
+            x=do_mes["dia"], y=do_mes["pct_geral_contrato"], mode="lines+markers",
+            name=f"Geral / aeronaves do contrato ({n_pontuadas})",
+            line=dict(color=CATEGORICA[2], dash="dash"), marker=dict(size=5),
+        ))
+    fig.add_trace(go.Scatter(
+        x=do_mes["dia"], y=do_mes["pct_geral"], mode="lines+markers",
+        name="Geral (todas as aeronaves do relatório, com as desmontadas)",
+        line=dict(color=CATEGORICA[2]),
+    ))
 
     ultimo_dia_mes = mes_escolhido.end_time.day
     fig.update_layout(
@@ -688,19 +702,21 @@ def _grafico_evolucao_percentual(do_mes, mes_escolhido):
     fig.update_layout(margin=dict(t=55))
     st.plotly_chart(fig, width="stretch")
 
-    if contratual is None or vee_one is None or not n_pontuadas:
+    if contratual is None or vee_one is None or com_estoque is None or not n_pontuadas:
         st.info(
-            "\"Geral / aeronaves do contrato\", \"Contratual\" e/ou \"real VEE ONE\" não aparecem — o "
+            "\"Geral / aeronaves do contrato\", \"Contratual\", \"real VEE ONE\" e/ou \"com estoque\" não aparecem — o "
             "Cômputo Mensal desse mês ainda não foi calculado no Fechamento Mensal (Contrato 005). Abra "
             "lá e clique em \"🔄 Recalcular\" pra essas linhas aparecerem aqui também."
         )
     st.caption(
-        "\"Geral\" conta todas as aeronaves do relatório diário (dentro ou fora do contrato) como total. "
-        "\"Geral / aeronaves do contrato\" usa o mesmo número de montadas do relatório, mas divide só "
-        f"pelas {n_pontuadas or '?'} aeronaves dentro do contrato — pode passar de 100% se alguma "
-        "montada estiver fora do contrato. \"Contratual\" e \"real VEE ONE\" só contam aeronaves dentro "
-        "do contrato — mesmas 2 linhas do gráfico \"Evolução da % de aeronaves montadas no mês\" no "
-        "Cômputo Mensal (Contrato 005)."
+        "🟠 Contratual = Cômputo Mensal oficial, o que a VEE ONE recebe: só emergência sem estoque, "
+        "a partir do dia útil seguinte à data da informação. 🔵 Real VEE ONE = também só sem estoque, "
+        "mas desde a data de abertura, sem esperar dia útil (tira os tempos e movimentos do registro). "
+        "🔴 Com estoque = mesma regra da real, contando também as emergências com estoque da FAB: é da "
+        "VEE ONE, mas o Fiscal não cobra. Essas 3 contam só as aeronaves dentro do contrato. 🟣 Geral / "
+        f"aeronaves do contrato = montadas do relatório diário divididas pelas {n_pontuadas or '?'} "
+        "aeronaves dentro do contrato (pode passar de 100% se alguma montada estiver fora do contrato). "
+        "🟣 Geral = montadas sobre todas as aeronaves do relatório, inclusive as desmontadas."
     )
 
 

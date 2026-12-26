@@ -497,31 +497,47 @@ def calcular_mes(ano, mes, hoje=None):
     # Fechamento Mensal (Cômputo Mensal); `calcular_mes()` já roda sozinho
     # de carona toda vez que Emergências atualiza (2 em 2h) — agora essa
     # atualização automática recalcula as duas juntas, não só a oficial.
-    calcular_media_diaria_vee_one(ano, mes, hoje)
+    calcular_medias_diarias_vee_one(ano, mes, hoje)
 
     return df_matriz, df_motivos, resumo
 
 
 def calcular_media_diaria_vee_one(ano, mes, hoje=None):
-    """Segunda linha "real da VEE ONE" pro gráfico "Evolução da % de
-    aeronaves montadas no mês" — pedido do Wallace, 2026-08-14: "cria
-    apenas uma linha da média mensal real da VEE ONE, desconsiderando se
-    tem estoque ou não e desconsiderando negócio de dia útil, [quando]
-    abre a emergência já começa a negativar" — e depois, precisando: "tipo
-    assim, começa a contar na data da emergência, sem ser da informação, o
-    da real vee one" (2026-08-14, corrige a 1ª versão que usava a data da
-    informação). Mesma base de emergências AIFP/IPLR e mesma classificação
-    "dentro do contrato" de `calcular_mes`, só que:
-    - negativa sempre que a emergência está aberta, **estoque ou não**
-      (a regra oficial só negativa sem estoque — aqui não olha o campo);
-    - início da negativação é a própria **data de abertura** (não a data
-      da informação), **sem** pular pro próximo dia útil (a regra oficial
-      usa data da informação + pula sáb/dom).
-    Fim da negativação (dia anterior ao cancelamento) e a exclusão de
-    emergência cancelada (comentário da Coordenadoria) continuam iguais —
-    só estoque, referência de início e dia útil mudam. Só devolve a série
-    diária (% montadas por dia) — não grava matriz 0/1 em disco, é só pra
-    essa linha extra do gráfico, não substitui o Cômputo Mensal oficial."""
+    """Linha "real VEE ONE" (sem estoque). Ver `calcular_medias_diarias_vee_one`."""
+    return calcular_medias_diarias_vee_one(ano, mes, hoje)[0]
+
+
+def calcular_media_diaria_com_estoque(ano, mes, hoje=None):
+    """Linha "com estoque da FAB". Ver `calcular_medias_diarias_vee_one`."""
+    return calcular_medias_diarias_vee_one(ano, mes, hoje)[1]
+
+
+def calcular_medias_diarias_vee_one(ano, mes, hoje=None):
+    """Duas linhas extras, não oficiais, do gráfico de evolução da % de
+    aeronaves montadas no mês. Lê as emergências uma vez só e devolve
+    (real_vee_one, com_estoque), as duas com colunas dia/montada (%).
+
+    Histórico: a 1ª versão (2026-08-14, pedido do Wallace) era uma linha só,
+    "real da VEE ONE", que negativava toda AIFP/IPLR aberta, com ou sem
+    estoque, desde a data de abertura e sem esperar o próximo dia útil.
+    Em 2026-12-26 o Wallace separou em duas: "o contratual é o que ela
+    ganha, ou seja, sem estoque. Aí tem o real V1, que é desconsiderando os
+    tempos e movimentos [...] data de informação da emergência, essas
+    coisas, mas ainda é sem estoque. E aí a gente pode fazer o com estoque.
+    Tipo assim, que é dela, mas eu não conto."
+
+    - **real VEE ONE** (`AAAA-MM_vee_one.csv`): só emergência com Estoque =
+      "Não" (o mesmo conjunto do Cômputo oficial), mas o início é a própria
+      **data de abertura** (não a data da informação), **sem** pular pro
+      próximo dia útil.
+    - **com estoque** (`AAAA-MM_com_estoque.csv`): mesma regra de início,
+      mas negativa toda emergência aberta, **estoque ou não** (o campo não
+      é olhado) — é a regra antiga da linha "real VEE ONE".
+
+    Fim da negativação (dia anterior ao cancelamento) e as exclusões
+    (cancelamento, isenção do Fiscal, emergência gerada para outra
+    aeronave) são as mesmas do Cômputo oficial. Não grava matriz 0/1 —
+    só a série diária de cada linha; não substitui o Cômputo Mensal."""
     hoje = hoje or horario.hoje_br()
     primeiro_dia = date(ano, mes, 1)
     ultimo_dia_mes = calendar.monthrange(ano, mes)[1]
@@ -574,30 +590,35 @@ def calcular_media_diaria_vee_one(ano, mes, hoje=None):
         if inicio_efetivo > fim_efetivo:
             continue
 
-        periodos.append({"matricula": matricula, "inicio": inicio_efetivo, "fim": fim_efetivo})
+        periodos.append({
+            "matricula": matricula, "inicio": inicio_efetivo, "fim": fim_efetivo,
+            "sem_estoque": _normalizar_estoque(row.get("estoque")) == "Não",
+        })
 
-    linhas = []
-    for dia in range(1, ultimo_dia_calculado + 1):
-        data_dia = date(ano, mes, dia)
-        cobertas = [m for m in pontuadas if _coberta(m, data_dia)]
-        negativadas = {p["matricula"] for p in periodos
-                       if p["inicio"] <= data_dia <= p["fim"] and p["matricula"] in cobertas}
-        pct = 100 * (len(cobertas) - len(negativadas)) / len(cobertas) if cobertas else None
-        linhas.append({"dia": dia, "montada": pct})
+    def _serie(considerados):
+        linhas = []
+        for dia in range(1, ultimo_dia_calculado + 1):
+            data_dia = date(ano, mes, dia)
+            cobertas = [m for m in pontuadas if _coberta(m, data_dia)]
+            negativadas = {p["matricula"] for p in considerados
+                           if p["inicio"] <= data_dia <= p["fim"] and p["matricula"] in cobertas}
+            pct = 100 * (len(cobertas) - len(negativadas)) / len(cobertas) if cobertas else None
+            linhas.append({"dia": dia, "montada": pct})
+        return pd.DataFrame(linhas)
 
-    df = pd.DataFrame(linhas)
+    df_real = _serie([p for p in periodos if p["sem_estoque"]])
+    df_com_estoque = _serie(periodos)
 
-    # Grava um CSV pequeno (dia/montada %) — pedido do Wallace, 2026-08-14:
-    # a Disponibilidade Diária (Coordenadoria) também vai plotar essa linha
-    # num gráfico próprio, e não pode importar scripts do Contrato 005 no
-    # mesmo processo Python (mesmo motivo do bug do common.py corrigido
-    # antes — cada área tem seu próprio common.py, colidem se os 2
-    # diretórios de scripts entrarem no sys.path juntos). Lendo só o CSV,
-    # sem import cruzado.
+    # Grava CSVs pequenos (dia/montada %) — a Disponibilidade Diária
+    # (Coordenadoria) plota essas linhas num gráfico próprio e não pode
+    # importar scripts do Contrato 005 no mesmo processo Python (cada área
+    # tem seu próprio common.py, colidem se os 2 diretórios de scripts
+    # entrarem no sys.path juntos). Lendo só o CSV, sem import cruzado.
     PASTA_COMPUTO.mkdir(parents=True, exist_ok=True)
-    df.to_csv(PASTA_COMPUTO / f"{ano}-{mes:02d}_vee_one.csv", index=False)
+    df_real.to_csv(PASTA_COMPUTO / f"{ano}-{mes:02d}_vee_one.csv", index=False)
+    df_com_estoque.to_csv(PASTA_COMPUTO / f"{ano}-{mes:02d}_com_estoque.csv", index=False)
 
-    return df
+    return df_real, df_com_estoque
 
 
 def carregar_projecao(ano, mes):
@@ -633,7 +654,7 @@ def carregar_mes(ano, mes):
 #
 # Diferenças em relação ao `calcular_mes()` oficial:
 # - Não existe campo "Estoque" preenchido antes de meados de 2026 — usa a
-#   mesma regra da linha "real VEE ONE" (`calcular_media_diaria_vee_one`):
+#   mesma regra da linha "com estoque" (`calcular_medias_diarias_vee_one`):
 #   negativa toda AIFP/IPLR aberta (com ou sem estoque), começando na
 #   própria data de abertura, sem pular pro próximo dia útil.
 # - O roster "dentro do contrato" NÃO vem do RAC de hoje (que só reflete a

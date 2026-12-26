@@ -33,7 +33,7 @@ from contrato005.data.carregar_dados import carregar_computo_mensal, carregar_re
 from contrato005.data.justificativas import carregar_justificativas, sincronizar_mes, STATUS_PENDENTE
 from contrato005.components.exportar import gerar_pdf_bytes, gerar_xlsx_bytes
 from calcular_computo_mensal import (
-    _tem_comentario_cancelamento, calcular_media_diaria_vee_one,
+    _tem_comentario_cancelamento, calcular_medias_diarias_vee_one,
     calcular_mes_retroativo, carregar_mes_retroativo,
 )
 
@@ -945,9 +945,10 @@ def _computo_mensal(mes_escolhido, previsao=False):
     # pro DataFrame vazio (mesmas colunas), que o resto do código já sabe
     # tratar como "sem dado", e mostra um aviso discreto em vez de crashar.
     try:
-        media_vee_one = calcular_media_diaria_vee_one(mes_escolhido.year, mes_escolhido.month)
+        media_vee_one, media_com_estoque = calcular_medias_diarias_vee_one(mes_escolhido.year, mes_escolhido.month)
     except Exception:
         media_vee_one = pd.DataFrame(columns=["dia", "montada"])
+        media_com_estoque = pd.DataFrame(columns=["dia", "montada"])
         st.caption(
             "⚠️ Não deu pra recalcular a linha 'real VEE ONE' agora (fonte "
             "temporariamente indisponível) — o resto do Cômputo Mensal "
@@ -1074,19 +1075,26 @@ def _computo_mensal(mes_escolhido, previsao=False):
 
     st.markdown("##### Evolução da % de aeronaves montadas no mês")
     media_diaria = df_matriz_vis.dropna(subset=["montada"]).groupby("dia")["montada"].mean().mul(100).reset_index()
-    # `media_vee_one` já foi calculado lá em cima (card "Média real VEE
-    # ONE") — reaproveita, mesma linha 2 "real da VEE ONE" (sem estoque,
-    # sem dia útil, desde a data de abertura). Ver `calcular_media_diaria_vee_one`.
+    # `media_vee_one` e `media_com_estoque` já foram calculados lá em cima
+    # (card "Média real VEE ONE") — reaproveita. Real VEE ONE = só sem
+    # estoque, desde a abertura, sem dia útil; com estoque = mesma regra,
+    # contando também as emergências com estoque da FAB (pedido do Wallace,
+    # 2026-12-26). Ver `calcular_medias_diarias_vee_one`.
 
     fig = go.Figure()
     fig.add_trace(go.Scatter(
         x=media_diaria["dia"], y=media_diaria["montada"], mode="lines+markers",
-        name="% montadas (oficial — c/ estoque e dia útil)", line=dict(color=AMBER),
+        name="Contratual (o que a VEE ONE recebe)", line=dict(color=AMBER),
     ))
     fig.add_trace(go.Scatter(
         x=media_vee_one["dia"], y=media_vee_one["montada"], mode="lines+markers",
-        name="% montadas (real VEE ONE — s/ estoque, s/ dia útil)",
+        name="Real VEE ONE (sem estoque, desde a abertura)",
         line=dict(color=CYAN, dash="dot"), marker=dict(size=5),
+    ))
+    fig.add_trace(go.Scatter(
+        x=media_com_estoque["dia"], y=media_com_estoque["montada"], mode="lines+markers",
+        name="Com estoque da FAB (é da VEE ONE, não cobrado)",
+        line=dict(color=STATUS["critical"], dash="dashdot"), marker=dict(size=5),
     ))
     fig.update_layout(
         yaxis_title="% montadas", xaxis_title="Dia do mês", yaxis_range=[0, 105],
@@ -1101,11 +1109,13 @@ def _computo_mensal(mes_escolhido, previsao=False):
     fig.update_layout(margin=dict(t=55))
     st.plotly_chart(fig, width="stretch", key=f"computo_grafico{sufixo_key}")
     st.caption(
-        "🟠 Linha cheia (laranja) = cômputo oficial acima (só negativa sem estoque, começa no "
-        "próximo dia útil após a data da informação). 🔵 Linha pontilhada (azul) = cálculo \"real\" no "
-        "critério da VEE ONE — negativa toda emergência AIFP/IPLR aberta (tenha estoque ou não) desde a "
-        "própria data de abertura, sem esperar o próximo dia útil. É sempre igual ou mais baixa que a "
-        "oficial (nunca mais alta)."
+        "🟠 Contratual = cômputo oficial acima, o que a VEE ONE recebe (só negativa sem estoque, começa "
+        "no próximo dia útil após a data da informação). 🔵 Real VEE ONE = também só sem estoque, mas "
+        "desde a própria data de abertura, sem esperar o próximo dia útil (tira os tempos e movimentos "
+        "do registro). 🔴 Com estoque = mesma regra da real, contando também as emergências com estoque "
+        "da FAB: é da VEE ONE, mas o Fiscal não cobra. A real e a com estoque são sempre iguais ou mais "
+        "baixas que a oficial (nunca mais altas). Gráfico completo, com as linhas do relatório diário, "
+        "na Disponibilidade Diária (Coordenadoria)."
     )
 
     st.markdown("##### Matriz aeronave x dia (1 = montada, 0 = desmontada) — mês inteiro, sáb/dom marcados em cinza")
