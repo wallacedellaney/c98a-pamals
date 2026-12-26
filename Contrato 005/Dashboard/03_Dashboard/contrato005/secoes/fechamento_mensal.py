@@ -1093,7 +1093,7 @@ def _computo_mensal(mes_escolhido, previsao=False):
     ))
     fig.add_trace(go.Scatter(
         x=media_com_estoque["dia"], y=media_com_estoque["montada"], mode="lines+markers",
-        name="Com estoque da FAB (é da VEE ONE, não cobrado)",
+        name="Com estoque da FAB (entra na planilha, não negativa)",
         line=dict(color=STATUS["critical"], dash="dashdot"), marker=dict(size=5),
     ))
     fig.update_layout(
@@ -1113,9 +1113,10 @@ def _computo_mensal(mes_escolhido, previsao=False):
         "no próximo dia útil após a data da informação). 🔵 Real VEE ONE = também só sem estoque, mas "
         "desde a própria data de abertura, sem esperar o próximo dia útil (tira os tempos e movimentos "
         "do registro). 🔴 Com estoque = mesma regra da real, contando também as emergências com estoque "
-        "da FAB: é da VEE ONE, mas o Fiscal não cobra. A real e a com estoque são sempre iguais ou mais "
-        "baixas que a oficial (nunca mais altas). Gráfico completo, com as linhas do relatório diário, "
-        "na Disponibilidade Diária (Coordenadoria)."
+        "da FAB: entram na planilha, a coordenação confere o estoque e marca \"Sim\"; não negativa, mas "
+        "o fornecimento continua com a empresa. A real e a com estoque não aplicam a transferência de "
+        "matrícula nem as suspensões registradas pelo Fiscal; por isso podem ficar um pouco acima da "
+        "oficial em alguns dias. Gráfico completo, com as linhas do relatório diário, na Disponibilidade Diária (Coordenadoria)."
     )
 
     st.markdown("##### Matriz aeronave x dia (1 = montada, 0 = desmontada) — mês inteiro, sáb/dom marcados em cinza")

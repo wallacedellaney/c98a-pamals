@@ -536,7 +536,9 @@ def calcular_medias_diarias_vee_one(ano, mes, hoje=None):
 
     Fim da negativação (dia anterior ao cancelamento) e as exclusões
     (cancelamento, isenção do Fiscal, emergência gerada para outra
-    aeronave) são as mesmas do Cômputo oficial. Não grava matriz 0/1 —
+    aeronave) são as mesmas do Cômputo oficial. Não aplicam a transferência
+    de matrícula nem as suspensões parciais (regras de 07/12/2026): por isso,
+    em alguns dias, podem ficar um pouco acima da linha oficial. Não grava matriz 0/1 —
     só a série diária de cada linha; não substitui o Cômputo Mensal."""
     hoje = hoje or horario.hoje_br()
     primeiro_dia = date(ano, mes, 1)

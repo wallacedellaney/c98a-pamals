@@ -673,7 +673,7 @@ def _grafico_evolucao_percentual(do_mes, mes_escolhido):
     if com_estoque is not None:
         fig.add_trace(go.Scatter(
             x=com_estoque["dia"], y=com_estoque["montada"], mode="lines+markers",
-            name="Com estoque da FAB (é da VEE ONE, não cobrado)",
+            name="Com estoque da FAB (entra na planilha, não negativa)",
             line=dict(color=STATUS["critical"], dash="dashdot"), marker=dict(size=5),
         ))
     if n_pontuadas:
@@ -712,8 +712,10 @@ def _grafico_evolucao_percentual(do_mes, mes_escolhido):
         "🟠 Contratual = Cômputo Mensal oficial, o que a VEE ONE recebe: só emergência sem estoque, "
         "a partir do dia útil seguinte à data da informação. 🔵 Real VEE ONE = também só sem estoque, "
         "mas desde a data de abertura, sem esperar dia útil (tira os tempos e movimentos do registro). "
-        "🔴 Com estoque = mesma regra da real, contando também as emergências com estoque da FAB: é da "
-        "VEE ONE, mas o Fiscal não cobra. Essas 3 contam só as aeronaves dentro do contrato. 🟣 Geral / "
+        "🔴 Com estoque = mesma regra da real, contando também as emergências com estoque da FAB: elas "
+        "entram na planilha, a coordenação confere o estoque e marca \"Sim\"; não negativa, mas o "
+        "fornecimento continua com a empresa (consumível, reparável ou movimentação de interesse comum). "
+        "Essas 3 contam só as aeronaves dentro do contrato. 🟣 Geral / "
         f"aeronaves do contrato = montadas do relatório diário divididas pelas {n_pontuadas or '?'} "
         "aeronaves dentro do contrato (pode passar de 100% se alguma montada estiver fora do contrato). "
         "🟣 Geral = montadas sobre todas as aeronaves do relatório, inclusive as desmontadas."
