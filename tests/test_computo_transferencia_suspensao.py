@@ -25,14 +25,16 @@ class TransferenciaSuspensaoTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         pasta = Path(tmp.name)
         fonte = pasta / 'emergencias.xlsx'
-        pd.DataFrame([{
+        linhas = obs if isinstance(obs, list) else [{
             'numero_emergencia': '685260012993', 'matricula_aeronave': '2729',
+            'nomenclatura': 'SPRING ASSY-MAIN GEA',
             'tpemg': 'IPLR', 'data_abertura': '2026-10-16', 'data_info': '2026-10-20',
             'atendido_cancelado': None, 'estoque': 'Não', 'obs_coordenadoria_fiscal': obs,
-        }]).to_excel(fonte, index=False)
+        }]
+        pd.DataFrame(linhas).to_excel(fonte, index=False)
         with patch.object(computo, 'CAMINHO_EMERGENCIAS_HISTORICO', fonte), \
              patch.object(computo, 'PASTA_COMPUTO', pasta), \
-             patch.object(computo, '_classificar_aeronaves', return_value=(['2722', '2729'], [])):
+             patch.object(computo, '_classificar_aeronaves', return_value=(['2721', '2722', '2729'], [])):
             matriz, motivos, resumo = computo.calcular_mes(ano, mes, hoje=hoje)
         self.resumo = resumo
         return matriz
@@ -51,13 +53,40 @@ class TransferenciaSuspensaoTest(unittest.TestCase):
         self.assertEqual(self.dias_zerados(m, '2729'), [3, 4, 5, 6, 7])
         self.assertEqual(self.dias_zerados(m, '2722'), [])
 
-    def test_excecao_aparece_no_resumo(self):
+    def test_excecao_uma_linha_por_aeronave_com_os_dias_que_negativam(self):
+        # Pedido do Wallace (30/12/2026): a lista confundia ("suspenso até tal
+        # dia, até tal dia"). Agora é uma linha por aeronave, com o período que
+        # negativa no mês e, depois, a troca de aeronave e a suspensão.
         self.calcular(OBS_MOLA, 2026, 11, date(2026, 12, 7))
-        self.assertEqual(len(self.resumo['excecoes_fiscal']), 1)
-        texto = self.resumo['excecoes_fiscal'][0]
-        self.assertIn('685260012993', texto)
-        self.assertIn('FAB 2722 até 25/11/2026', texto)
-        self.assertIn('suspensa de 10/11/2026 a 02/12/2026', texto)
+        self.assertEqual(self.resumo['excecoes_fiscal'], [
+            'FAB 2722: SPRING ASSY-MAIN GEA (685260012993), negativa de 01/11 a 09/11. '
+            'Passou para o FAB 2729 em 26/11; suspensa de 10/11 a 02/12 por decisão do Fiscal.',
+            'FAB 2729: SPRING ASSY-MAIN GEA (685260012993), não negativa neste mês. '
+            'Veio do FAB 2722 em 26/11; suspensa de 10/11 a 02/12 por decisão do Fiscal.',
+        ])
+
+    def test_excecao_em_aberto_e_origem_sem_dias_fica_de_fora(self):
+        self.calcular(OBS_MOLA, 2026, 12, date(2026, 12, 7))
+        self.assertEqual(self.resumo['excecoes_fiscal'], [
+            'FAB 2729: SPRING ASSY-MAIN GEA (685260012993), negativa desde 03/12, em aberto. '
+            'Veio do FAB 2722 em 26/11; suspensa de 10/11 a 02/12 por decisão do Fiscal.',
+        ])
+
+    def test_duas_emergencias_da_mesma_aeronave_numa_linha(self):
+        obs = 'a negativação por esta emergência fica suspensa a partir de 21/12/26'
+        linhas = [
+            {'numero_emergencia': n, 'matricula_aeronave': '2721', 'nomenclatura': nome,
+             'tpemg': 'AIFP', 'data_abertura': '2026-12-04', 'data_info': '2026-12-04',
+             'atendido_cancelado': None, 'estoque': 'Não', 'obs_coordenadoria_fiscal': obs}
+            for n, nome in (('329260019450', 'FUEL CONTROL,MAIN,TU'), ('329260019451', 'BOMBA DE COMBUSTÍVEL'))
+        ]
+        m = self.calcular(linhas, 2026, 12, date(2026, 12, 30))
+        dias = self.dias_zerados(m, '2721')
+        self.assertEqual(self.resumo['excecoes_fiscal'], [
+            f'FAB 2721: FUEL CONTROL,MAIN,TU (329260019450) e BOMBA DE COMBUSTÍVEL (329260019451), '
+            f'negativam de {dias[0]:02d}/12 a 20/12. Suspensas a partir de 21/12 por decisão do Fiscal.',
+        ])
+        self.assertEqual(dias[-1], 20)
 
     def test_sem_frases_negativa_a_matricula_da_planilha_o_mes_todo(self):
         m = self.calcular('Sem observação especial.', 2026, 11, date(2026, 12, 7))

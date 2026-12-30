@@ -1060,11 +1060,11 @@ def _computo_mensal(mes_escolhido, previsao=False):
     excecoes_fiscal = resumo.get("excecoes_fiscal") or []
     if excecoes_fiscal:
         titulo = (
-            "**Única exceção por decisão do Fiscal neste mês**"
-            if len(excecoes_fiscal) == 1 else f"**{len(excecoes_fiscal)} exceções por decisão do Fiscal neste mês**"
+            "**Exceção por decisão do Fiscal neste mês**"
+            if len(excecoes_fiscal) == 1 else "**Exceções por decisão do Fiscal neste mês, uma linha por aeronave**"
         )
         st.info(
-            titulo + " (registrada na observação da planilha de emergências; as demais emergências seguem a regra geral):\n\n"
+            titulo + " (registradas na observação da planilha de emergências; as demais emergências seguem a regra geral):\n\n"
             + "\n".join(f"- {e}" for e in excecoes_fiscal)
         )
 

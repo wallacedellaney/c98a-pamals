@@ -243,30 +243,88 @@ def _segmentos_emergencias(emergencias):
     return linhas
 
 
-def _excecoes_do_fiscal(emergencias, primeiro_dia, fim_mes):
+def _faixas(dias):
+    """Agrupa datas em faixas contínuas: [(início, fim), ...]."""
+    faixas = []
+    for d in sorted(dias):
+        if faixas and d == faixas[-1][1] + timedelta(days=1):
+            faixas[-1][1] = d
+        else:
+            faixas.append([d, d])
+    return [tuple(f) for f in faixas]
+
+
+def _excecoes_do_fiscal(emergencias, periodos, pontuadas, primeiro_dia, fim_mes, dia_calculo):
     """Lista, para a página do Fechamento Mensal, as emergências com
-    transferência de matrícula ou suspensão parcial no mês. Hoje é uma única
-    exceção (mola 685260012993, decisão do Fiscal em 07/12/2026); qualquer
-    outra que aparecer aqui foi registrada pelo fiscal na coluna U."""
-    excecoes = []
+    transferência de matrícula ou suspensão por decisão do Fiscal (coluna U).
+    Pedido do Wallace (30/12/2026): uma linha por aeronave, começando pelos
+    dias que negativam no mês, e depois a troca de aeronave e a suspensão
+    (a versão anterior juntava as datas numa linha só e confundia)."""
+    por_aeronave = {}
     for _, row in emergencias.iterrows():
         obs = row.get("obs_coordenadoria_fiscal")
         susp = [(a, b) for a, b in _suspensoes_negativacao(obs) if a <= fim_mes and b >= primeiro_dia]
         transf = _transferencia_matricula(obs, row["matricula_aeronave"])
         if not susp and not transf:
             continue
-        partes = [f"Emergência {row['numero_emergencia']}"]
+        numero = row["numero_emergencia"]
+        nome = row.get("nomenclatura")
+        rotulo = f"{nome} ({numero})" if pd.notna(nome) and str(nome).strip() else f"emergência {numero}"
+        notas_susp = [
+            ("a partir de " + f"{a:%d/%m}") if b == _SEM_DATA_FINAL else f"de {a:%d/%m} a {b:%d/%m}"
+            for a, b in susp
+        ]
+        destino = str(row["matricula_aeronave"])
+        envolvidas = [(destino, f"Veio do FAB {transf[0]} em {transf[1]:%d/%m}" if transf else None)]
         if transf:
-            partes.append(f"FAB {transf[0]} até {transf[1] - timedelta(days=1):%d/%m/%Y}, FAB {row['matricula_aeronave']} a partir de {transf[1]:%d/%m/%Y}")
-        else:
-            partes.append(f"FAB {row['matricula_aeronave']}")
-        for a, b in susp:
-            if b == _SEM_DATA_FINAL:
-                partes.append(f"negativação suspensa a partir de {a:%d/%m/%Y} por decisão do Fiscal")
+            envolvidas.insert(0, (str(transf[0]), f"Passou para o FAB {destino} em {transf[1]:%d/%m}"))
+        for matricula, nota_transf in envolvidas:
+            if matricula not in pontuadas:
+                continue
+            dias, em_aberto = set(), False
+            for p in periodos:
+                if str(p["matricula"]) != matricula or p["numero_emergencia"] != numero:
+                    continue
+                d = p["periodo_no_mes_inicio"]
+                while d <= p["periodo_no_mes_fim"]:
+                    if not _suspenso(p, d) and _coberta(matricula, d):
+                        dias.add(d)
+                    d += timedelta(days=1)
+                if (p["data_cancelamento"] is None and p["periodo_no_mes_fim"] == dia_calculo
+                        and not any(b == _SEM_DATA_FINAL for _, b in susp)):
+                    em_aberto = True
+            if not dias and matricula != destino:
+                continue  # aeronave de origem sem dias neste mês: a linha do destino já cita a troca
+            por_aeronave.setdefault(matricula, []).append({
+                "rotulo": rotulo, "faixas": tuple(_faixas(dias)), "em_aberto": em_aberto,
+                "notas": (nota_transf, tuple(notas_susp)),
+            })
+    linhas = []
+    for matricula in sorted(por_aeronave):
+        grupos = {}
+        for item in por_aeronave[matricula]:
+            grupos.setdefault((item["faixas"], item["em_aberto"], item["notas"]), []).append(item["rotulo"])
+        for (faixas, em_aberto, (nota_transf, notas_susp)), rotulos in grupos.items():
+            plural = len(rotulos) > 1
+            quem = " e ".join([", ".join(rotulos[:-1]), rotulos[-1]]) if plural else rotulos[0]
+            verbo = "negativam" if plural else "negativa"
+            if not faixas:
+                periodo = f"não {verbo} neste mês"
+            elif em_aberto and len(faixas) == 1:
+                periodo = f"{verbo} desde {faixas[0][0]:%d/%m}, em aberto"
             else:
-                partes.append(f"negativação suspensa de {a:%d/%m/%Y} a {b:%d/%m/%Y} por decisão do Fiscal")
-        excecoes.append(" — ".join(partes))
-    return excecoes
+                partes = [f"em {a:%d/%m}" if a == b else f"de {a:%d/%m} a {b:%d/%m}" for a, b in faixas]
+                periodo = f"{verbo} " + (" e ".join([", ".join(partes[:-1]), partes[-1]]) if len(partes) > 1 else partes[0])
+            notas = [nota_transf] if nota_transf else []
+            if notas_susp:
+                palavra = "suspensas" if plural else "suspensa"
+                notas.append(f"{palavra} " + " e ".join(notas_susp) + " por decisão do Fiscal")
+            texto = f"FAB {matricula}: {quem}, {periodo}."
+            if notas:
+                complemento = "; ".join(notas)
+                texto += " " + complemento[0].upper() + complemento[1:] + "."
+            linhas.append(texto)
+    return linhas
 
 
 def _suspenso(periodo, data_dia):
@@ -305,7 +363,6 @@ def calcular_mes(ano, mes, hoje=None):
     inconsistencias = []
     periodos = []
     periodos_projecao = []
-    excecoes = _excecoes_do_fiscal(emergencias, primeiro_dia, fim_mes)
 
     for row in _segmentos_emergencias(emergencias):
         matricula = row["matricula_aeronave"]
@@ -434,6 +491,10 @@ def calcular_mes(ano, mes, hoje=None):
             "periodo_no_mes_fim": fim_efetivo,
             "suspensoes": row["_suspensoes"],
         })
+
+    excecoes = _excecoes_do_fiscal(
+        emergencias, periodos, pontuadas, primeiro_dia, fim_mes, date(ano, mes, ultimo_dia_calculado)
+    )
 
     # Mostra o mês inteiro (1 a último dia do mês, igual à planilha oficial)
     # — dias ainda não decorridos ficam em branco (None), não 0 nem 1.
