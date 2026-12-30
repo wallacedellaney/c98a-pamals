@@ -168,6 +168,13 @@ def _gerada_para_outra_aeronave(observacao, matricula):
 #   "a negativação por esta emergência fica suspensa de 10/11/26 a 02/12/26"
 # Até a data da transferência negativa a matrícula de origem; dali em diante,
 # a de destino (a que está na planilha). Dias suspensos não negativam.
+# Suspensão sem data final (Wallace, 30/12/2026): "a negativação por esta
+# emergência fica suspensa a partir de 21/12/26". Caso real: FCU e bomba do
+# FAB 2721 (329260019450/451). A necessidade foi suprida pela FAB em 21/12/26
+# com a unidade recuperada do FAB 2720; a emergência segue aberta até a
+# entrega da VEE ONE, mas nenhuma aeronave fica sem o item por ela, então
+# a negativação para no dia anterior (a negativação acompanha a peça).
+_SEM_DATA_FINAL = date.max
 _DATA_OBS = r"(\d{1,2}/\d{1,2}/\d{2,4})"
 
 
@@ -184,7 +191,19 @@ def _suspensoes_negativacao(observacao):
         + _DATA_OBS + r"\s+a\s+" + _DATA_OBS,
         str(observacao), re.IGNORECASE,
     )
-    return [(_data_obs(a), _data_obs(b)) for a, b in achados]
+    suspensoes = [(_data_obs(a), _data_obs(b)) for a, b in achados]
+    abertas = re.findall(
+        r"negativa[çc][ãa]o(?:\s+por\s+esta\s+emerg[êe]ncia)?\s+fica\s+suspensa\s+a\s+partir\s+de\s+"
+        + _DATA_OBS,
+        str(observacao), re.IGNORECASE,
+    )
+    suspensoes += [(_data_obs(a), _SEM_DATA_FINAL) for a in abertas]
+    return suspensoes
+
+
+def _corte_suspensao_aberta(suspensoes):
+    """Primeiro dia de uma suspensão sem data final, se houver."""
+    return min((a for a, b in suspensoes if b == _SEM_DATA_FINAL), default=None)
 
 
 def _transferencia_matricula(observacao, matricula):
@@ -242,7 +261,10 @@ def _excecoes_do_fiscal(emergencias, primeiro_dia, fim_mes):
         else:
             partes.append(f"FAB {row['matricula_aeronave']}")
         for a, b in susp:
-            partes.append(f"negativação suspensa de {a:%d/%m/%Y} a {b:%d/%m/%Y} por decisão do Fiscal")
+            if b == _SEM_DATA_FINAL:
+                partes.append(f"negativação suspensa a partir de {a:%d/%m/%Y} por decisão do Fiscal")
+            else:
+                partes.append(f"negativação suspensa de {a:%d/%m/%Y} a {b:%d/%m/%Y} por decisão do Fiscal")
         excecoes.append(" — ".join(partes))
     return excecoes
 
@@ -369,6 +391,9 @@ def calcular_mes(ano, mes, hoje=None):
         )
         inicio_proj = max(inicio_negativacao, primeiro_dia, row["_trecho_ini"] or primeiro_dia)
         fim_proj = min(fim_projecao, fim_mes, row["_trecho_fim"] or fim_mes)
+        corte = _corte_suspensao_aberta(row["_suspensoes"])
+        if corte is not None:
+            fim_proj = min(fim_proj, corte - timedelta(days=1))
         if inicio_proj <= fim_proj:
             periodos_projecao.append({
                 "matricula": matricula,
@@ -388,6 +413,8 @@ def calcular_mes(ano, mes, hoje=None):
 
         inicio_efetivo = max(inicio_negativacao, primeiro_dia, row["_trecho_ini"] or primeiro_dia)
         fim_efetivo = min(fim_negativacao, date(ano, mes, ultimo_dia_calculado), row["_trecho_fim"] or fim_mes)
+        if corte is not None:
+            fim_efetivo = min(fim_efetivo, corte - timedelta(days=1))
 
         if inicio_efetivo > fim_efetivo:
             continue

@@ -34,10 +34,12 @@
   ],
   "ultimo_dia_calculado": 30,
   "ultimo_dia_mes": 31,
-  "mmam_previa": 90.56,
-  "mmam_projetada": 90.59,
+  "mmam_previa": 91.94,
+  "mmam_projetada": 92.07,
   "inconsistencias": [],
   "excecoes_fiscal": [
-    "Emergência 685260012993 — FAB 2722 até 25/11/2026, FAB 2729 a partir de 26/11/2026 — negativação suspensa de 10/11/2026 a 02/12/2026 por decisão do Fiscal"
+    "Emergência 685260012993 — FAB 2722 até 25/11/2026, FAB 2729 a partir de 26/11/2026 — negativação suspensa de 10/11/2026 a 02/12/2026 por decisão do Fiscal",
+    "Emergência 329260019450 — FAB 2721 — negativação suspensa a partir de 21/12/2026 por decisão do Fiscal",
+    "Emergência 329260019451 — FAB 2721 — negativação suspensa a partir de 21/12/2026 por decisão do Fiscal"
   ]
 }
