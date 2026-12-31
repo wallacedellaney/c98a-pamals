@@ -44,6 +44,15 @@ CINZA = (0xCB, 0xD5, 0xE1)
 CLARO = (0xF1, 0xF5, 0xF9)
 BRANCO = (0xFF, 0xFF, 0xFF)
 FIO_FINO = (0xE2, 0xE8, 0xF0)
+# Cores extras dos pagamentos e dos orçamentos (pedido do Wallace, 31/12/2026:
+# "mais visual, mais colorido, maior").
+AZUL = (0x2B, 0x5C, 0x9E)
+AZUL_L = (0xC9, 0xD8, 0xEE)
+AMBAR = (0xB9, 0x6A, 0x0B)
+AMBAR_L = (0xF3, 0xDC, 0xB5)
+TEAL_M = (0x3D, 0x86, 0x7E)
+ROXO = (0x6B, 0x4C, 0x9A)
+CIANO = (0x1F, 0x7A, 0x8C)
 
 _ARQUIVOS = {
     ("serif", 400, False): "NotoSerif-Regular.ttf",
@@ -313,8 +322,9 @@ class Slide:
             hachura(self.img, caixa, fundo, linha, passo=1.45 * MM, esp=0.5 * MM)
             self.d.rectangle(caixa, outline=linha, width=max(1, round(0.12 * MM)))
         else:
-            cor = {"com": TEAL, "com_l": TEAL_L, "sem": VINHO, "sem_l": VINHO_L, "neg": VINHO, "mont": CLARO,
-                   "aberta": VINHO_L, "ink": INK, "muted": MUTED}[tipo]
+            cor = tipo if isinstance(tipo, tuple) else {
+                "com": TEAL, "com_l": TEAL_L, "sem": VINHO, "sem_l": VINHO_L, "neg": VINHO, "mont": CLARO,
+                "aberta": VINHO_L, "ink": INK, "muted": MUTED, "azul": AZUL, "ambar": AMBAR, "teal": TEAL}[tipo]
             self.d.rectangle(caixa, fill=cor)
         return w
 
@@ -541,7 +551,7 @@ class Tabela:
         return ("" if c is None else str(c)), None
 
     def _fontes(self, estilo, total=False):
-        peso = 600 if estilo in ("neg", "b") or total else 400
+        peso = 600 if isinstance(estilo, dict) or estilo in ("neg", "b", "ambar") or total else 400
         return self.f_b if peso == 600 else self.f
 
     def _preparar(self, tam, larg_total, forcar=False):
@@ -552,23 +562,25 @@ class Tabela:
         self.pad_x = 1.4 * MM
         self.pad_v = 0.55 * MM
         self.pad_vh = 0.8 * MM
+        self.marca = tam * PT * 0.75 + 1.4 * MM
         asc, desc = self.f.getmetrics()
         self.lh = (asc + desc) * 1.08
         n = len(self.colunas)
         natural, minimo = [], []
         for j, col in enumerate(self.colunas):
             textos = [(self._cel(l["celulas"][j]), l.get("total")) for l in self.linhas]
-            larg_cel = [largura(t, self._fontes(e, tot)) for (t, e), tot in textos] or [0]
+            larg_cel = [largura(t, self._fontes(e, tot)) + (self.marca if isinstance(e, dict) and e.get("marca") else 0)
+                        for (t, e), tot in textos] or [0]
             palavras = [largura(p, self._fontes(e, tot)) for (t, e), tot in textos for p in t.split()] or [0]
             h_nat = largura(col["t"], self.f_h)
             h_pal = max([largura(p, self.f_h) for p in col["t"].split()] or [0])
-            nat = max(max(larg_cel), h_nat) + 2 * self.pad_x
+            nat = max(max(larg_cel), h_nat) + 2 * self.pad_x + 2  # 2 px de folga contra arredondamento
             if col.get("quebra"):
                 m = max(max(palavras), h_pal, 14 * MM) + 2 * self.pad_x
                 if col.get("max_mm"):
                     nat = min(nat, max(col["max_mm"] * MM, m))
             else:
-                m = max(max(larg_cel), h_pal) + 2 * self.pad_x
+                m = max(max(larg_cel), h_pal) + 2 * self.pad_x + 2
             natural.append(nat)
             minimo.append(min(m, nat))
         total_nat = sum(natural)
@@ -602,7 +614,7 @@ class Tabela:
             for j, col in enumerate(self.colunas):
                 t, e = self._cel(l["celulas"][j])
                 f = self._fontes(e, l.get("total"))
-                util = self.larguras[j] - 2 * self.pad_x
+                util = self.larguras[j] - 2 * self.pad_x - (self.marca if isinstance(e, dict) and e.get("marca") else 0)
                 if col.get("quebra"):
                     partes = quebrar(t, f, util)
                 else:
@@ -639,7 +651,13 @@ class Tabela:
         slide.fio(x, y, x + larg, INK, 1.4)
         asc, desc = self.f.getmetrics()
 
-        def escrever(xc, yc, w, partes, al, f, cor):
+        def escrever(xc, yc, w, partes, al, f, cor, marca=False):
+            if marca:
+                lado = self.marca - 1.4 * MM
+                y_q = yc + (self.lh - lado) / 2
+                d.rectangle([xc + self.pad_x, y_q, xc + self.pad_x + lado, y_q + lado], fill=cor)
+                xc += self.marca
+                w -= self.marca
             for k, p in enumerate(partes):
                 base = yc + k * self.lh + (self.lh - asc - desc) / 2 + asc
                 if al == "r":
@@ -662,8 +680,12 @@ class Tabela:
             xc = x
             for j, col in enumerate(self.colunas):
                 partes, estilo, f = self.celulas[i][j]
-                cor = {"neg": VINHO, "muted": MUTED, "teal": TEAL}.get(estilo, INK)
-                escrever(xc, yy + self.pad_v, self.larguras[j], partes, col.get("al", "l"), f, cor)
+                if isinstance(estilo, dict):
+                    cor, marca = estilo.get("cor", INK), estilo.get("marca", False)
+                else:
+                    cor = {"neg": VINHO, "muted": MUTED, "teal": TEAL, "teal_m": TEAL_M, "azul": AZUL, "ambar": AMBAR}.get(estilo, INK)
+                    marca = False
+                escrever(xc, yy + self.pad_v, self.larguras[j], partes, col.get("al", "l"), f, cor, marca)
                 xc += self.larguras[j]
             yy += self.alturas[i]
             if n < len(idx) - 1 and not self.linhas[idx[n + 1]].get("total"):
@@ -706,16 +728,19 @@ def barras(slide, x, y, largura_px, itens, tam_pt=9.4, alt_barra_mm=3.6, gap_mm=
     return y
 
 
-def barra_partes(slide, x, y, largura_px, partes, alt_mm=5.5, tam_pt=9.4):
-    """Uma barra 100% dividida em partes, com o rótulo de cada parte embaixo.
-    partes: [(rotulo, valor, cor)]."""
+def barra_partes(slide, x, y, largura_px, partes, alt_mm=5.5, tam_pt=9.4, formato=None, tam_num=None, gap_mm=12,
+                 rotulos_em_coluna=False):
+    """Uma barra 100% dividida em partes, com o número e o rótulo de cada parte
+    embaixo. partes: [(rotulo, valor, cor)]. `formato` formata o número;
+    `rotulos_em_coluna` empilha os rótulos (colunas estreitas)."""
     d = slide.d
     total = sum(v for _, v, _ in partes) or 1
     xx = x
     h = alt_mm * MM
     f = fpt(tam_pt, "sans")
-    fb = fpt(tam_pt + 3, "sans", 700)
+    fb = fpt(tam_num or tam_pt + 3, "sans", 700)
     asc, desc = f.getmetrics()
+    formato = formato or (lambda v: f"{v:,.0f}".replace(",", "."))
     posicoes = []
     for rot, v, cor in partes:
         w = largura_px * v / total
@@ -725,14 +750,24 @@ def barra_partes(slide, x, y, largura_px, partes, alt_mm=5.5, tam_pt=9.4):
         xx += w
     yy = y + h + 2 * MM
     xt = x
-    for x0, w, rot, v, cor in posicoes:
+    a_b = fb.getmetrics()[0]
+    passo = a_b + 1.4 * MM + asc + desc + 2.4 * MM
+    for i, (x0, w, rot, v, cor) in enumerate(posicoes):
         pct = 100 * v / total
-        num = f"{v:,.0f}".replace(",", ".")
-        d.text((xt, yy + fb.getmetrics()[0]), num, font=fb, fill=cor, anchor="ls")
-        d.text((xt, yy + fb.getmetrics()[0] + 1.4 * MM + asc), f"{rot} ({pct:.0f}%)".replace(".", ","), font=f,
-               fill=MUTED, anchor="ls")
-        xt += max(largura(num, fb), largura(f"{rot} ({pct:.0f}%)", f)) + 12 * MM
-    yf = yy + fb.getmetrics()[0] + 1.4 * MM + asc + desc + 1 * MM
+        num = formato(v)
+        rot_txt = f"{rot} ({pct:.0f}%)".replace(".", ",")
+        if rotulos_em_coluna:
+            xt, yb = x, yy + i * passo
+            d.rectangle([xt, yb + 0.6 * MM, xt + 2.4 * MM, yb + a_b], fill=cor)
+            xt += 4 * MM
+        else:
+            yb = yy
+        d.text((xt, yb + a_b), num, font=fb, fill=cor, anchor="ls")
+        d.text((xt, yb + a_b + 1.4 * MM + asc), rot_txt, font=f, fill=MUTED, anchor="ls")
+        if not rotulos_em_coluna:
+            xt += max(largura(num, fb), largura(rot_txt, f)) + gap_mm * MM
+    n_lin = len(posicoes) if rotulos_em_coluna else 1
+    yf = yy + n_lin * passo - 1.4 * MM
     slide.conferir(yf, "gráfico")
     return yf
 

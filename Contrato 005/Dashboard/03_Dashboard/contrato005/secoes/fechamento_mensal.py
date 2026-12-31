@@ -706,7 +706,7 @@ def _apresentacao_rma(mes_escolhido):
                     "pptx": str(res["pptx"]), "pdf": str(res["pdf"]), "nome": nome_arquivo, "slides": res["slides"],
                     "avisos": res["avisos"],
                     "fonte": (f"MMAM, P, PMAX e IFD da planilha oficial: {ind['arquivo']}" if ind
-                              else f"Planilha oficial do mês indisponível; números do cômputo do site ({res['motivo_sem_indicadores']})"),
+                              else f"MMAM, P, PMAX e IFD do cômputo do site ({res['motivo_sem_indicadores']})"),
                 }
             except Exception as e:
                 st.error(f"Falha ao gerar a apresentação: {e}")

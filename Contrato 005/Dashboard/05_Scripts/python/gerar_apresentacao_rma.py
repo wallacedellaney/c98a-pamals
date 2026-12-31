@@ -14,21 +14,22 @@ Sai também um PDF com as mesmas páginas. Nada depende de Chrome nem de fonte
 do sistema: o site roda no Streamlit Cloud com o que está no requirements.txt.
 
 Seções:
-1. Capa e objetivo/pauta.
-2. Tabela 1.2: matriz aeronave × dia agrupada por base; MMAM, P, PMAX e IFD
-   da planilha oficial do mês no Drive ("RMA em andamento" ou "Pré RMA"),
-   lida por `extrair_indicadores_rma` (a mesma da Ata), com o cômputo do site
-   ao lado.
-3. Negativação por base: peso de cada base e de cada avião na MMAM (pontos
-   percentuais) e um slide por avião negativado, em blocos por base (ficha
-   em aberto × negativado com o motivo de cada dia, linha do tempo e a
-   tabela de cada emergência, com o peso dela).
-4. Trocas de peça entre aviões (coluna U) e, se houver o JSON do mês, os
-   momentos da troca.
-5. Pagamentos, empréstimos e devoluções, reparáveis e atrasos.
-6. Orçamentos dos Módulos II e III com a situação de cada um (planilha 005
-   online, `tipo_registro == "orcamento"`).
-7. Como o site faz a conta.
+1. Capa "RMA do mês" com a MMAM, o IFD, a comparação com o mês anterior e os
+   quadrados (matriz aeronave × dia); objetivo e pauta.
+2. Do mês anterior para o mês: as duas MMAM e a virada do mês (últimos dez
+   dias do mês anterior e o mês) nos aviões com dia negativado.
+3. Tabela 1.2 agrupada por base. MMAM, P, PMAX e IFD da planilha oficial do
+   Drive (RMA finalizada, RMA em andamento ou Pré RMA, nessa ordem) quando
+   ela já cobre o mês; senão, os números do cômputo do site.
+4. Negativação por base (pontos da MMAM) e um slide por avião negativado, em
+   blocos por base (ficha e tabela de cada emergência).
+5. Trocas de peça entre aviões (coluna U) e os momentos da troca (JSON do mês).
+6. Pagamentos por módulo (visual) e as NFs do Módulo I; empréstimos e
+   devoluções; reparáveis; atrasos e entregas do mês.
+7. Orçamentos dos Módulos II e III, com a etiqueta de com quem está cada um.
+
+Sem explicação de leitura nem de cálculo nos slides (Wallace, 31/12/2026:
+"é uma apresentação de slide ... não quero como ler, como é calculado").
 
 Complementos opcionais do mês, versionados em `04_Relatorios/apresentacao_rma/`:
 `AAAA-MM_momentos.json` (momentos da troca, formato da skill
@@ -48,7 +49,7 @@ from PIL import Image
 
 from common import DADOS_TRATADOS, RELATORIOS
 import slides_editorial as se
-from slides_editorial import (Slide, Tabela, MM, PT, INK, MUTED, VINHO, TEAL, TEAL_L, CINZA, VINHO_L, fpt, largura,
+from slides_editorial import (Slide, Tabela, MM, PT, INK, MUTED, VINHO, TEAL, CINZA, AZUL, AMBAR, fpt, largura,
                               barras, barra_partes)
 import cronologia_rma as cr
 from cronologia_rma import br, ifd, nome_item, MESES
@@ -261,18 +262,51 @@ def _carregar_atrasos(ano, mes):
     return abertas, concl, ini, fim
 
 
+def _arquivo_oficial(arquivos):
+    """Planilha oficial do mês na pasta do Drive, na ordem: RMA finalizada (a da
+    Fiscalização, sem "VEE ONE" no nome), RMA em andamento, Pré RMA. Só aqui; a
+    Ata continua com `_baixar_rma_em_andamento`."""
+    xlsx = [f for f in arquivos if f["name"].lower().endswith(".xlsx")]
+    def achar(cond):
+        candidatos = sorted((f for f in xlsx if cond(f["name"].lower())), key=lambda f: len(f["name"]))
+        return candidatos[0] if candidatos else None
+    return (achar(lambda n: "rma" in n and "finalizada" in n and "vee one" not in n)
+            or achar(lambda n: "rma em andamento" in n)
+            or achar(lambda n: "pré rma" in n or "pre rma" in n))
+
+
 def _indicadores_oficiais(ano, mes):
     """MMAM, P, PMAX e IFD da planilha oficial do mês no Drive (mesma leitura
     da Ata). Devolve (dict ou None, motivo da falha)."""
     try:
-        from gerar_ata_reuniao import _localizar_pasta_mes, _baixar_rma_em_andamento, extrair_indicadores_rma
+        from shared import drive_sync
+        from gerar_ata_reuniao import _localizar_pasta_mes, extrair_indicadores_rma
         arquivos = _localizar_pasta_mes(ano, mes)
-        conteudo, nome = _baixar_rma_em_andamento(arquivos)
-        ind = extrair_indicadores_rma(conteudo, ano, mes)
-        ind["arquivo"] = nome
+        escolhido = _arquivo_oficial(arquivos)
+        if escolhido is None:
+            raise FileNotFoundError("Nenhuma RMA em andamento ou Pré RMA na pasta do mês")
+        ind = extrair_indicadores_rma(drive_sync.baixar_arquivo(escolhido["id"]), ano, mes)
+        ind["arquivo"] = escolhido["name"]
+        ind["finalizada"] = "finalizada" in escolhido["name"].lower()
+        if pd.isna(ind.get("ifd")):
+            ind["ifd"] = float(ifd(ind["mmam"] * 100).replace(",", "."))
         return ind, None
     except Exception as e:  # sem credencial, sem pasta do mês, planilha fora do padrão
         return None, _motivo_curto(e)
+
+
+def _oficial_completa(ind, c):
+    """A planilha oficial só vale como número principal se já cobre o mês:
+    PMAX de pelo menos 85% dos aeronave-dias do cômputo (dezembro/2026: a Pré
+    RMA tinha PMAX 120 de 744 e dava 84,17%, número que não representa o mês)."""
+    return bool(ind) and ind["pont_max"] >= 0.85 * c["cel"]
+
+
+def _mmam_do_mes(ind, c):
+    """(MMAM em %, rótulo da fonte) para capa e comparação entre meses."""
+    if _oficial_completa(ind, c):
+        return ind["mmam"] * 100, ("RMA finalizada" if ind.get("finalizada") else "planilha oficial")
+    return c["mmam_calc"], "cômputo do site"
 
 
 def _motivo_curto(e):
@@ -296,49 +330,92 @@ def _complemento(ano, mes, tipo):
 
 
 # ------------------------------------------------------------------------------------------ seções
-def _capa(mt, c, nome_mes, hoje):
-    P, NEG, r = c["P"], c["NEG"], c["r"]
-    negs = sorted([a for a in P if NEG[a]], key=lambda a: (-len(NEG[a]), a))
+def _capa(mt, c, c_ant, ind, ind_ant, nome_mes, nome_ant):
+    """Abertura "RMA do mês": a porcentagem e os quadrados (pedido do Wallace, 31/12/2026)."""
+    P, NEG = c["P"], c["NEG"]
+    negs = [a for a in P if NEG[a]]
     total_neg = sum(len(NEG[a]) for a in P)
-    mmam = c["mmam_calc"]
-    fechado = c["ult"] >= c["dias"]
-    proj = r.get("mmam_projetada")
+    mmam, fonte = _mmam_do_mes(ind, c)
     s = mt.novo()
+    s.texto(s.x0, s.y, "Reunião Mensal de Acompanhamento", 10, "sans", 600, MUTED)
     s.y += 6 * MM
-    s.h1(f"Reunião Mensal de Acompanhamento do C-98, {nome_mes}")
-    s.sub(f"Contrato nº 005/CELOG-PAMALS/2025 (VEE ONE). Dados do site C-98A: planilha de emergências e cômputo mensal "
-          f"até {hoje:%d/%m/%Y}" + ("." if fechado else f"; do dia {c['ult'] + 1:02d} em diante é projeção."))
-    montadas_ult = int(c["m"][(c["m"].dia == c["ult"]) & c["m"].montada.notna()].montada.sum())
-    itens = [(f"{br(mmam)}%", f"MMAM do cômputo do site\n{c['mont']} de {c['cel']} aeronave-dias")]
-    if not fechado and proj is not None:
-        itens.append((f"{br(float(proj))}%", "projeção do mês\ncom os dias que faltam"))
-    ref = mmam if fechado or proj is None else float(proj)
-    itens += [(ifd(ref), "IFD pela MMAM\ndo cômputo"),
-              (str(total_neg), f"aeronave-dias negativados\nem {len(negs)} {plural(len(negs), 'avião', 'aviões')}"),
-              (f"{montadas_ult} de {len(P)}", f"montadas em {hoje:%d/%m}\naviões pontuados")]
-    s.faixa(itens)
-    (xe, le), (xd, ld) = _duas_colunas(s, 0.46)
-    y0 = s.y + 2 * MM
-    s.y = y0
-    s.h2("Aviões negativados no mês", x=xe, largura_px=le)
-    itens_l = [f"FAB {a} ({c['base'][a]}): {len(NEG[a])} {plural(len(NEG[a]), 'dia', 'dias')}, "
-               f"{br(c['pp_aviao'][a])} {plural(round(c['pp_aviao'][a], 2), 'ponto', 'pontos')} da MMAM" for a in negs]
-    if itens_l:
-        s.lista_numerada(itens_l, 11, x=xe, largura_px=le, entre_mm=0.6)
-    else:
-        s.paragrafo("Nenhum avião negativou no mês.", 11, x=xe, largura_px=le)
-    y_esq = s.y
-    s.y = y0
-    s.h2("Como ler", x=xd, largura_px=ld)
-    s.paragrafo("Os aviões negativados aparecem em blocos por base. Cada um tem um slide: a faixa de cima mostra os dias com "
-                "AIFP ou IPLR em aberto, a de baixo os dias que tiraram ponto, e em itálico o motivo dos dias em aberto que "
-                "não contaram. A tabela traz cada emergência que negativou, da data da emergência ao atendimento, com os dias "
-                "e o peso na MMAM.", 11, x=xd, largura_px=ld)
-    s.paragrafo(f"Peso na MMAM: um aeronave-dia negativado tira 100 ÷ ({len(c['dias_apurados'])} dias × aviões pontuados "
-                f"no dia) pontos percentuais, cerca de {br(100 / (len(c['dias_apurados']) * len(P)), 3)} ponto em "
-                f"{nome_mes.split('/')[0]}. A soma dá 100 − MMAM.", 11, x=xd, largura_px=ld, cor=MUTED)
-    s.y = max(s.y, y_esq)
+    s.paragrafo(f"RMA de {nome_mes}", 38, "serif", peso=700, entrelinha=1.12, depois_mm=1)
+    s.sub("Contrato nº 005/CELOG-PAMALS/2025 · aeronaves C-98 · VEE ONE")
+    itens = [(f"{br(mmam)}%", f"MMAM de {nome_mes.split('/')[0]}\n{fonte}"), (ifd(mmam), "IFD")]
+    if c_ant is not None:
+        mmam_ant, fonte_ant = _mmam_do_mes(ind_ant, c_ant)
+        dif = mmam - mmam_ant
+        itens.append((f"{br(mmam_ant)}%", f"{nome_ant.split('/')[0]}\n{fonte_ant}"))
+        itens.append((f"{'+' if dif >= 0 else '−'}{br(abs(dif))}", f"pontos em relação\na {nome_ant.split('/')[0]}"))
+    itens.append((str(total_neg), f"aeronave-dias negativados\nem {len(negs)} {plural(len(negs), 'avião', 'aviões')}"))
+    s.faixa(itens, tam_num=26, gap_mm=13)
+    s.legenda([("neg", "negativado"), ("naoconta", "AIFP ou IPLR aberta, não contou"), ("mont", "montado")])
+    disponivel = s.resta() - 1 * MM
+    larg = s.larg
+    row = (disponivel / (larg / 1000) - cr.altura_matriz_vb(0, todos_os_dias=False, pct_dia=False)) / max(len(P), 1)
+    if row < 11:
+        row = 11.0
+        larg = disponivel / ((cr.altura_matriz_vb(len(P), todos_os_dias=False, pct_dia=False, row=row)) / 1000)
+    row = min(row, 15.0)
+    alt = cr.painel_matriz(s, s.x0, s.y, larg, c["ctx"], todos_os_dias=False, row=row)
+    s.conferir(s.y + alt, "capa")
     mt.fechar(s, "capa")
+
+
+def _gancho(mt, c, c_ant, ind, ind_ant, nome_mes, nome_ant):
+    """Ligação com o mês anterior: as duas MMAM e a virada do mês nos aviões que
+    tiveram dia negativado (pedido do Wallace, 31/12/2026: "o gancho do mês
+    passado ... mostrando de onde estava vindo o problema")."""
+    if c_ant is None:
+        return
+    mes_at, mes_ant = nome_mes.split("/")[0], nome_ant.split("/")[0]
+    mmam, fonte = _mmam_do_mes(ind, c)
+    mmam_ant, fonte_ant = _mmam_do_mes(ind_ant, c_ant)
+    dif = mmam - mmam_ant
+    datas = [date(c_ant["ano"], c_ant["mes"], d) for d in range(max(c_ant["dias"] - 9, 1), c_ant["dias"] + 1)]
+    datas += [date(c["ano"], c["mes"], d) for d in range(1, c["dias"] + 1)]
+    janela_ant = {d.day for d in datas if d.month == c_ant["mes"]}
+    candidatos = [a for a in c["P"] if c["NEG"][a] or (a in c_ant["P"] and c_ant["NEG"][a] & janela_ant)]
+    estados = {}
+    for a in candidatos:
+        est = cr.estado_dias(c, a)
+        if a in c_ant["P"]:
+            est.update(cr.estado_dias(c_ant, a))
+        estados[a] = est
+    base = c["base"]
+    ordem = sorted(candidatos, key=lambda a: (base[a], a))
+    linhas = [(base[a], a, estados[a], (len(c_ant["NEG"].get(a, ())), len(c["NEG"][a]))) for a in ordem]
+    ultimo_ant = date(c_ant["ano"], c_ant["mes"], c_ant["dias"])
+    neg_fim = [a for a in ordem if estados[a].get(ultimo_ant) == "neg"]
+    aberta_fim = [a for a in ordem if estados[a].get(ultimo_ant) == "aberta"]
+
+    s = mt.novo()
+    s.h2(f"De {mes_ant} para {mes_at}: a MMAM {'subiu' if dif >= 0 else 'caiu'} {br(abs(dif))} pontos, "
+         f"de {br(mmam_ant)}% para {br(mmam)}%")
+    s.sub(f"Últimos dez dias de {mes_ant} e {nome_mes}, aviões com dia negativado no período.")
+    s.faixa([(f"{br(mmam_ant)}%", f"{mes_ant}\n{fonte_ant}"), (f"{br(mmam)}%", f"{mes_at}\n{fonte}"),
+             (str(len(neg_fim)), f"{plural(len(neg_fim), 'avião negativado', 'aviões negativados')}\nem {ultimo_ant:%d/%m}"),
+             (str(len(aberta_fim)), f"com AIFP ou IPLR aberta\nem {ultimo_ant:%d/%m}, sem contar")], tam_num=21)
+    s.legenda([("neg", "negativado"), ("naoconta", "AIFP ou IPLR aberta, não contou"), ("mont", "montado")])
+    frase = ""
+    if neg_fim or aberta_fim:
+        partes = []
+        if neg_fim:
+            partes.append(f"{plural(len(neg_fim), 'negativado', 'negativados')}: {lista_e('FAB ' + a for a in neg_fim)}")
+        if aberta_fim:
+            partes.append(f"com AIFP ou IPLR aberta, sem contar: {lista_e('FAB ' + a for a in aberta_fim)}")
+        frase = f"Em {ultimo_ant:%d/%m}, " + "; ".join(partes) + "."
+    alt_frase = s.medir_paragrafo(frase, 10.5) + 3 * MM if frase else 0
+    disponivel = s.resta() - alt_frase
+    larg = s.larg
+    row = (disponivel / (larg / 1000) - 70) / max(len(linhas), 1)
+    row = max(11.0, min(row, 21.0))
+    alt = cr.painel_dois_meses(s, s.x0, s.y, larg, linhas, datas, (mes_ant, mes_at), row=row)
+    s.conferir(s.y + alt, "virada do mês")
+    s.y += alt + 2 * MM
+    if frase:
+        s.paragrafo(frase, 10.5)
+    mt.fechar(s, "virada do mês")
 
 
 def _objetivo_pauta(mt, nome_mes, mes_minusculo):
@@ -374,13 +451,11 @@ def _tabela_12(mt, c, ind, motivo_ind, nome_mes, hoje):
     ctx = c["ctx"]
     P, NEG = c["P"], c["NEG"]
     negs = [a for a in P if NEG[a]]
+    completa = _oficial_completa(ind, c)
     s = mt.novo()
     s.h2(f"Tabela 1.2: {len(negs)} de {len(P)} aviões tiveram dia negativado em {nome_mes}")
-    s.sub("Matriz aeronave × dia agrupada pela base da emergência. "
-          + ("MMAM, P, PMAX e IFD da planilha oficial do mês no Drive." if ind
-             else "Planilha oficial do mês indisponível: MMAM, P, PMAX e IFD do cômputo do site."))
-    s.legenda([("neg", "negativado"), ("naoconta", "AIFP ou IPLR aberta, não contou"), ("mont", "montado"),
-               (None, "número à direita: dias negativados")])
+    s.sub("Aeronave × dia, agrupada pela base da emergência.")
+    s.legenda([("neg", "negativado"), ("naoconta", "AIFP ou IPLR aberta, não contou"), ("mont", "montado")])
     larg_mat = 236 * MM
     x_dir = s.x0 + larg_mat + 9 * MM
     l_dir = s.x1 - x_dir
@@ -397,41 +472,32 @@ def _tabela_12(mt, c, ind, motivo_ind, nome_mes, hoje):
         s.texto(s.x0 + 2 * MM, y0 + alt + 1 * MM, "Fora do contrato no mês, sem pontuação: " + lista_e(f"FAB {a}" for a in fora) + ".",
                 8.2, "sans", 400, MUTED)
         s.conferir(y0 + alt + 6 * MM, "matriz")
-    # coluna da direita: indicadores oficiais
     s.y = y0
     fr = fpt(8.6, "sans")
-    if ind:
-        s.paragrafo(f"Planilha oficial: {ind['arquivo']}, aba 1.2", 8.6, "sans", x=x_dir, largura_px=l_dir, cor=MUTED,
+    if completa:
+        s.paragrafo(ind["arquivo"].replace(".xlsx", ""), 8.6, "sans", x=x_dir, largura_px=l_dir, cor=MUTED,
                     entrelinha=1.35, depois_mm=2)
         valores = [(f"{br(ind['mmam'] * 100)}%", "MMAM"), (inteiro(ind["pontuacao_obtida"]), "pontuação obtida (P)"),
                    (inteiro(ind["pont_max"]), "pontuação máxima no mês (PMAX)"), (br(ind["ifd"]), "IFD")]
     else:
-        s.paragrafo("Planilha oficial do mês indisponível; números do cômputo do site.", 8.6, "sans", x=x_dir,
-                    largura_px=l_dir, cor=VINHO, entrelinha=1.35, depois_mm=2)
-        valores = [(f"{br(c['mmam_calc'])}%", "MMAM (cômputo do site)"), (inteiro(c["mont"]), "aeronave-dias montados (P)"),
-                   (inteiro(c["cel"]), "aeronave-dias pontuados (PMAX)"), (ifd(c["mmam_calc"]), "IFD pela MMAM do cômputo")]
+        s.paragrafo("Cômputo do site C-98A", 8.6, "sans", x=x_dir, largura_px=l_dir, cor=MUTED, entrelinha=1.35, depois_mm=2)
+        valores = [(f"{br(c['mmam_calc'])}%", "MMAM"), (inteiro(c["mont"]), "pontuação obtida (P)"),
+                   (inteiro(c["cel"]), "pontuação máxima no mês (PMAX)"), (ifd(c["mmam_calc"]), "IFD")]
     fn = fpt(19, "sans", 700)
     for numero, rot in valores:
-        s.fio(x_dir, s.y, s.x1, INK if rot.startswith("MMAM") else CINZA, 0.8)
+        s.fio(x_dir, s.y, s.x1, INK if rot == "MMAM" else CINZA, 0.8)
         asc, desc = fn.getmetrics()
         s.d.text((x_dir, s.y + 1.5 * MM + asc), numero, font=fn, fill=INK, anchor="ls")
         s.d.text((x_dir, s.y + 1.5 * MM + asc + desc + 3.6 * MM), rot, font=fr, fill=MUTED, anchor="ls")
         s.y += 1.5 * MM + asc + desc + 6.2 * MM
     s.fio(x_dir, s.y, s.x1, INK, 0.8)
     s.y += 3 * MM
-    txt = f"Cômputo do site: MMAM de **{br(c['mmam_calc'])}%**, {c['mont']} de {c['cel']} aeronave-dias montados."
-    if ind:
-        dif = abs(ind["pont_max"] - c["cel"]) > 0.5 or abs(ind["pontuacao_obtida"] - c["mont"]) > 0.5
-        if abs(ind["pont_max"] - c["cel"]) > 0.5:
-            txt += (f" A planilha oficial tem PMAX {inteiro(ind['pont_max'])}, contra {c['cel']} aeronave-dias no cômputo: "
-                    "ainda não foi preenchida até o fim do mês.")
-        elif dif:
-            txt += f" A pontuação da planilha oficial difere da do cômputo em {abs(ind['pontuacao_obtida'] - c['mont']):.0f}."
-        else:
-            txt += " Bate com a planilha oficial."
-    else:
-        txt += f" Planilha oficial não lida: {motivo_ind}."
-    s.paragrafo(txt, 9.6, "serif", x=x_dir, largura_px=l_dir, entrelinha=1.4)
+    if completa and abs(ind["mmam"] * 100 - c["mmam_calc"]) >= 0.005:
+        s.paragrafo(f"Cômputo do site: {br(c['mmam_calc'])}%, {c['mont']} de {c['cel']}.", 9.4, "sans", x=x_dir,
+                    largura_px=l_dir, cor=MUTED, entrelinha=1.35)
+    elif ind and not completa:
+        s.paragrafo(f"{ind['arquivo'].replace('.xlsx', '')}: em preenchimento (PMAX {inteiro(ind['pont_max'])}).", 9.4, "sans",
+                    x=x_dir, largura_px=l_dir, cor=MUTED, entrelinha=1.35)
     mt.fechar(s, "tabela 1.2")
 
 
@@ -446,8 +512,7 @@ def _resumo_bases(mt, c, nome_mes):
         s.h2(f"Negativação por base: a {b0} concentrou {br(c['pp_base'][b0])} dos {br(perdido)} pontos perdidos")
     else:
         s.h2("Negativação por base: nenhum avião negativou")
-    s.sub(f"Pontos percentuais da MMAM. Um aeronave-dia negativado tira 100 ÷ ({len(c['dias_apurados'])} dias × aviões "
-          f"pontuados no dia); a soma de todos dá 100 − MMAM ({br(perdido)}).")
+    s.sub(f"Dias negativados e pontos da MMAM de {nome_mes}, por base e por avião.")
     (xe, le), (xd, ld) = _duas_colunas(s, 0.6)
     y0 = s.y
     linhas = []
@@ -463,7 +528,7 @@ def _resumo_bases(mt, c, nome_mes):
                                (br(perdido), "neg"), "", "100,00%"], "total": True})
     cols = [dict(t="Base"), dict(t="Avião"), dict(t="Dias negativados", al="r"), dict(t="Pontos da MMAM", al="r"),
             dict(t="Emergências que negativaram", al="r"), dict(t="MMAM sem esses dias", al="r")]
-    tab = Tabela(cols, linhas, le, 9)
+    tab = Tabela(cols, linhas, le, 9.4)
     tab.desenhar(s, xe, y0, onde="resumo por base")
     y_esq = y0 + tab.altura()
     s.y = y0
@@ -471,11 +536,10 @@ def _resumo_bases(mt, c, nome_mes):
     meta = 95.0
     faltou = meta - c["mmam_calc"]
     if c["mmam_calc"] < meta:
-        s.paragrafo(f"A MMAM de **{br(c['mmam_calc'])}%** dá IFD {ifd(c['mmam_calc'])}. Para IFD 1,00 (95%) faltaram "
-                    f"{br(faltou)} pontos.", 11, x=xd, largura_px=ld)
-        maiores = sorted(negs, key=lambda a: -pp[a])
+        s.paragrafo(f"MMAM de **{br(c['mmam_calc'])}%**, IFD {ifd(c['mmam_calc'])}. Para IFD 1,00 (95%) faltaram "
+                    f"{br(faltou)} pontos.", 11.5, x=xd, largura_px=ld)
         soma, usados = 0.0, []
-        for a in maiores:
+        for a in sorted(negs, key=lambda a: -pp[a]):
             if soma >= faltou:
                 break
             soma += pp[a]
@@ -483,11 +547,9 @@ def _resumo_bases(mt, c, nome_mes):
         if usados and soma >= faltou:
             s.paragrafo(f"Sem os dias negativados {plural(len(usados), 'do', 'dos')} "
                         f"{lista_e('FAB ' + a for a in usados)}, a MMAM seria {br(c['mmam_calc'] + soma)}%.",
-                        11, x=xd, largura_px=ld)
+                        11.5, x=xd, largura_px=ld)
     else:
-        s.paragrafo(f"A MMAM de **{br(c['mmam_calc'])}%** já dá IFD {ifd(c['mmam_calc'])}.", 11, x=xd, largura_px=ld)
-    s.paragrafo("A coluna “MMAM sem esses dias” mostra a MMAM do mês se o avião (ou a base) não tivesse dia negativado, "
-                "com os outros iguais.", 10, x=xd, largura_px=ld, cor=MUTED)
+        s.paragrafo(f"MMAM de **{br(c['mmam_calc'])}%**, IFD {ifd(c['mmam_calc'])}.", 11.5, x=xd, largura_px=ld)
     s.y = max(s.y, y_esq)
     mt.fechar(s, "negativação por base")
 
@@ -531,8 +593,7 @@ def _slides_avioes(mt, c, nome_mes, notas):
     P, NEG, base = c["P"], c["NEG"], c["base"]
     negs = [a for a in P if NEG[a]]
     ordem_bases = sorted({base[a] for a in negs}, key=lambda b: (-c["pp_base"][b], b))
-    legf = [("aberta", "AIFP ou IPLR em aberto"), ("neg", "negativado"), (None, "contorno vermelho: pode negativar"),
-            (None, "cheio: dias que contaram"), (None, "seta: segue aberta")]
+    legf = [("aberta", "AIFP ou IPLR em aberto"), ("neg", "negativado")]
     for b in ordem_bases:
         avs = sorted([a for a in negs if base[a] == b], key=lambda a: (-len(NEG[a]), a))
         for i_av, a in enumerate(avs, start=1):
@@ -546,10 +607,8 @@ def _slides_avioes(mt, c, nome_mes, notas):
             nd = len(NEG[a])
             titulo = (f"{b}, FAB {a}: {nd} {plural(nd, 'dia negativado', 'dias negativados')}, "
                       f"{br(c['pp_aviao'][a])} {plural(round(c['pp_aviao'][a], 2), 'ponto', 'pontos')} da MMAM")
-            sub = (f"Base {b} ({i_av} de {len(avs)} {plural(len(avs), 'avião', 'aviões')} da base, {br(c['pp_base'][b])} pontos "
-                   f"no total). {len(e_anv)} {plural(len(e_anv), 'emergência', 'emergências')} no mês, {len(e_sel)} "
-                   f"{plural(len(e_sel), 'negativou; a ficha mostra só essa', 'negativaram; a ficha mostra só essas')}, e a faixa "
-                   "de cima considera todas as AIFP e IPLR em aberto.")
+            sub = (f"{len(e_anv)} {plural(len(e_anv), 'emergência', 'emergências')} no mês, {len(e_sel)} "
+                   f"{plural(len(e_sel), 'negativou', 'negativaram')}. Base {b}: {br(c['pp_base'][b])} pontos no total.")
             nota = notas.get(a, "") if notas else ""
             s = mt.novo()
             s.h2(titulo)
@@ -592,7 +651,7 @@ def _trocas(mt, c, momentos, nome_mes):
         if momentos.get("fonte"):
             s.sub(momentos["fonte"])
         s.legenda([("com", "com a peça"), ("sem", "sem a peça"), ("teste", "peça recuperada, em teste"),
-                   ("aguarda", "peça na base, aguardando instalação"), (None, "seta: peça que mudou de avião")])
+                   ("aguarda", "peça na base, aguardando instalação")])
         alt = cr.painel_momentos(s, s.x0, s.y + 1 * MM, 300 * MM, momentos)
         s.conferir(s.y + alt, "momentos")
         mt.fechar(s, "momentos da troca")
@@ -602,15 +661,142 @@ def _trocas(mt, c, momentos, nome_mes):
         cont = " (continuação)" if k else ""
         n = len(trocas)
         s.h2(f"{n} {plural(n, 'troca', 'trocas')} de peça entre aviões registradas na coluna U{cont}")
-        s.sub("Lidas da coluna U (Observação Coordenadoria / Fiscal). O avião que cede a peça fica sem o item; "
-              "a negativação acompanha a peça, sem contar o mesmo dia duas vezes.")
+        s.sub("Coluna U da planilha de emergências.")
         alt = cr.painel_trocas(s, s.x0, s.y, 300 * MM, trocas[k:k + POR], set(P))
         s.conferir(s.y + alt, "trocas")
         mt.fechar(s, "trocas" + (f" ({k // POR + 1})" if k else ""))
     return True
 
 
+SITUACAO_CORES = [("Pago", "pago (OB ou SIAFI)", TEAL, "teal"), ("Liquidado", "liquidado (NP)", se.TEAL_M, "teal_m"),
+                  ("Faturado", "faturado, aguardando liquidação", AMBAR, "ambar")]
+CORES_MODULO = {1: AZUL, 2: se.ROXO, 3: se.CIANO}
+DATA_BASE_REAJUSTE = pd.Timestamp(2025, 10, 8)
+
+
+def _estilo_situacao(sit):
+    for chave, _, _, estilo in SITUACAO_CORES:
+        if str(sit).startswith(chave):
+            return estilo
+    return "neg"
+
+
+def _carregar_reajuste():
+    caminho = DADOS_TRATADOS / "base_reajuste_tratada.xlsx"
+    try:
+        return (pd.read_excel(caminho, sheet_name="Indicadores"), pd.read_excel(caminho, sheet_name="NotasFiscais"))
+    except Exception:
+        return None, None
+
+
+def _saldos_modulo(df, indicadores, nfs_dem):
+    """Mesma conta da aba Pagamentos do site (pagamentos.py::_saldo_por_modulo):
+    saldo após o 1º reajuste − NFs fora da tabela "Antes do 1° Reajuste" −
+    orçamentos pedidos sem NF (coluna Pendente)."""
+    if indicadores is None:
+        return {}
+    nf_antes = set()
+    if nfs_dem is not None and not nfs_dem.empty:
+        antes = nfs_dem[nfs_dem["periodo"].astype(str).str.startswith("Antes")]
+        nf_antes = set(pd.to_numeric(antes["nota_fiscal"], errors="coerce").dropna().astype(int))
+    numero_nf = pd.to_numeric(df["numero_nota_fiscal"], errors="coerce")
+    depois = (numero_nf.notna() & ~numero_nf.isin(nf_antes)) if nf_antes else (pd.to_datetime(df["data"], errors="coerce") > DATA_BASE_REAJUSTE)
+    abertos = df[(df["tipo_registro"] == "orcamento") & df["numero_nota_fiscal"].isna()]
+    previsto = pd.to_numeric(abertos["pendente"], errors="coerce")
+    saida = {}
+    for m in (1, 2, 3):
+        achados = indicadores[indicadores["indicador"] == f"Saldo do Módulo {m} após 1° Reajuste"]
+        if achados.empty:
+            continue
+        inicial = float(achados.iloc[0]["valor"])
+        faturado = float(df.loc[(df["modulo"] == m) & depois, "valor_nfs"].sum())
+        comprometido = float(previsto[abertos["modulo"] == m].sum())
+        saida[m] = {"hoje": inicial - faturado, "comprometido": comprometido, "livre": inicial - faturado - comprometido}
+    return saida
+
+
+def _mi(v):
+    """R$ abreviado para o gráfico: R$ 24,9 mi / R$ 470 mil."""
+    if abs(v) >= 1e6:
+        return f"R$ {br(v / 1e6, 1)} mi"
+    if abs(v) >= 1e3:
+        return f"R$ {v / 1e3:,.0f} mil".replace(",", ".")
+    return moeda(v)
+
+
+def _pagamentos_modulos(mt, df, contrato):
+    """Pagamentos por módulo, visual e colorido (pedido do Wallace, 31/12/2026)."""
+    indicadores, nfs_dem = _carregar_reajuste()
+    saldos = _saldos_modulo(df, indicadores, nfs_dem)
+    com_nf = df[pd.to_numeric(df["valor_nfs"], errors="coerce").notna() & df["numero_nota_fiscal"].notna()].copy()
+    com_nf["valor"] = pd.to_numeric(com_nf["valor_nfs"], errors="coerce")
+    aguardando = com_nf[com_nf["situacao"].astype(str).str.startswith("Faturado")]["valor"].sum()
+    s = mt.novo()
+    s.h2(f"Pagamentos: {moeda(com_nf['valor'].sum())} faturados nos três módulos, {moeda(aguardando)} aguardando liquidação")
+    s.sub("Planilha 005 online (Controle de Pagamentos) e Planilha Demonstrativa do reajuste.")
+    s.faixa([(moeda(contrato["valor_total_contrato"]), "valor total do contrato"), (moeda(contrato["valor_empenhado"]), "empenhado"),
+             (moeda(contrato["valor_liquidado"]), "liquidado"), (moeda(contrato["saldo_a_faturar"]), "saldo a faturar")],
+            gap_mm=14, tam_num=18)
+    gap = 12 * MM
+    larg_col = (s.larg - 2 * gap) / 3
+    y0 = s.y + 1 * MM
+    nomes = {1: "horas de voo", 2: "orçamentos", 3: "orçamentos"}
+    y_max = y0
+    for i, m in enumerate((1, 2, 3)):
+        x = s.x0 + i * (larg_col + gap)
+        cor = CORES_MODULO[m]
+        parte = com_nf[com_nf["modulo"] == m]
+        y = y0
+        s.d.rectangle([x, y, x + larg_col, y + 1.2 * MM], fill=cor)
+        y += 3.5 * MM
+        f_t = fpt(20, "sans", 700)
+        s.d.text((x, y + f_t.getmetrics()[0]), f"Módulo {['I', 'II', 'III'][m - 1]}", font=f_t, fill=cor, anchor="ls")
+        s.d.text((x + largura(f"Módulo {['I', 'II', 'III'][m - 1]}", f_t) + 3 * MM, y + f_t.getmetrics()[0]), nomes[m],
+                 font=fpt(12, "sans"), fill=MUTED, anchor="ls")
+        y += sum(f_t.getmetrics()) + 3 * MM
+        f_n = fpt(26, "sans", 700)
+        s.d.text((x, y + f_n.getmetrics()[0]), moeda(parte["valor"].sum()), font=f_n, fill=INK, anchor="ls")
+        y += sum(f_n.getmetrics()) + 0.5 * MM
+        s.d.text((x, y + fpt(9.4).getmetrics()[0]), f"faturado em {len(parte)} {plural(len(parte), 'NF', 'NFs')}",
+                 font=fpt(9.4), fill=MUTED, anchor="ls")
+        y += 9.4 * PT * 1.5 + 2 * MM
+        partes = []
+        for chave, rot, cor_s, _ in SITUACAO_CORES:
+            v = parte.loc[parte["situacao"].astype(str).str.startswith(chave), "valor"].sum()
+            if v:
+                partes.append((rot, v, cor_s))
+        outros = parte["valor"].sum() - sum(v for _, v, _ in partes)
+        if outros > 0.005:
+            partes.append(("outra situação", outros, MUTED))
+        if partes:
+            y = se.barra_partes(s, x, y, larg_col, partes, alt_mm=10, tam_pt=10, tam_num=15, formato=_mi,
+                                rotulos_em_coluna=True) + 3 * MM
+        sd = saldos.get(m)
+        if sd:
+            s.fio(x, y, x + larg_col, CINZA, 0.8)
+            y += 2.5 * MM
+            f_s = fpt(19, "sans", 700)
+            s.d.text((x, y + f_s.getmetrics()[0]), moeda(sd["hoje"]), font=f_s, fill=cor, anchor="ls")
+            y += sum(f_s.getmetrics()) + 0.5 * MM
+            s.d.text((x, y + fpt(9.4).getmetrics()[0]), "saldo do módulo hoje", font=fpt(9.4), fill=MUTED, anchor="ls")
+            y += 9.4 * PT * 1.6
+            if sd["comprometido"]:
+                if sd["livre"] < 0:
+                    txt, cor_t = (f"{_mi(sd['comprometido'])} em orçamentos pedidos: passam o saldo em "
+                                  f"{_mi(-sd['livre'])}"), VINHO
+                else:
+                    txt, cor_t = f"{_mi(sd['comprometido'])} em orçamentos pedidos · livre {_mi(sd['livre'])}", INK
+                s.y = y
+                y = s.paragrafo(txt, 10.5, "sans", x=x, largura_px=larg_col, peso=600, cor=cor_t, entrelinha=1.35,
+                                depois_mm=0, onde="pagamentos por módulo")
+        y_max = max(y_max, y)
+    s.y = y_max
+    s.conferir(s.y, "pagamentos por módulo")
+    mt.fechar(s, "pagamentos por módulo")
+
+
 def _pagamentos(mt, df, contrato):
+    _pagamentos_modulos(mt, df, contrato)
     mensal = df[df["tipo_registro"] == "mensal"].copy()
     mensal["data_dt"] = pd.to_datetime(mensal["data"], errors="coerce")
     mensal = mensal.sort_values("data_dt", ascending=False)
@@ -618,31 +804,21 @@ def _pagamentos(mt, df, contrato):
     linhas = []
     for _, r in mensal.iterrows():
         sit = str(r["situacao"])
-        estilo = "neg" if not sit.startswith(("Pago", "Liquidado")) else None
-        pago = f_data(r.get("data_pagamento"))
-        linhas.append([str(r["referencia"]), nf(r["numero_nota_fiscal"]), f_data(r["data_dt"]), (moeda(r["valor_nfs"]), None),
-                       f_data(r.get("vencimento")), (sit, estilo), pago or "", str(r.get("ordem_pagamento") or "").replace("nan", "")])
+        linhas.append([str(r["referencia"]), nf(r["numero_nota_fiscal"]), f_data(r["data_dt"]), moeda(r["valor_nfs"]),
+                       f_data(r.get("vencimento")), (sit, _estilo_situacao(sit)), f_data(r.get("data_pagamento")),
+                       str(r.get("ordem_pagamento") or "").replace("nan", "")])
     cols = [dict(t="Mês de referência"), dict(t="NF"), dict(t="Emissão"), dict(t="Valor da NF", al="r"), dict(t="Vencimento"),
             dict(t="Situação"), dict(t="Pagamento (OB)"), dict(t="NP")]
-
-    def antes(s):
-        s.faixa([(moeda(contrato["valor_total_contrato"]), "valor total\ndo contrato"),
-                 (moeda(contrato["valor_empenhado"]), "empenhado"),
-                 (moeda(contrato["valor_liquidado"]), "liquidado"),
-                 (moeda(contrato["saldo_a_faturar"]), "saldo a faturar\n(empenhado − liquidado)")], gap_mm=14, tam_num=17)
-
     ultimo = mensal.iloc[0] if len(mensal) else None
-    titulo = "Pagamentos do Módulo I (horas de voo)"
+    titulo = "Módulo I: notas fiscais das horas de voo"
     if ultimo is not None:
-        titulo = (f"Pagamentos do Módulo I: NF {nf(ultimo['numero_nota_fiscal'])} de {ultimo['referencia']} "
+        titulo = (f"Módulo I: NF {nf(ultimo['numero_nota_fiscal'])} de {ultimo['referencia']} "
                   f"{'ainda não liquidada' if len(pend) else 'liquidada'}")
         if len(pend) > 1:
-            titulo = f"Pagamentos do Módulo I: {len(pend)} NFs ainda não liquidadas"
-    tab = Tabela(cols, linhas, LARG_UTIL, 8.4)
-    _tabela_paginada(mt, "pagamentos", titulo,
-                     "Planilha 005 online (aba Controle de Pagamentos), uma linha por NF mensal, da mais recente para a mais antiga. "
-                     "NL/CPR com NP e sem OB depois do vencimento é o fluxo normal do contrato.",
-                     tab, antes=antes, titulo_cont="Pagamentos do Módulo I")
+            titulo = f"Módulo I: {len(pend)} NFs ainda não liquidadas"
+    tab = Tabela(cols, linhas, LARG_UTIL, 8.6)
+    _tabela_paginada(mt, "pagamentos", titulo, "Planilha 005 online, uma linha por NF mensal.", tab,
+                     titulo_cont="Módulo I: notas fiscais")
 
 
 def _emprestimos(mt, do_mes, todos, nome_mes, hoje):
@@ -668,7 +844,7 @@ def _emprestimos(mt, do_mes, todos, nome_mes, hoje):
               if len(do_mes) else f"Empréstimos: nenhum item saiu do estoque FAB em {nome_mes}")
     tab = Tabela(cols, linhas, LARG_UTIL, 8.2)
     _tabela_paginada(mt, "empréstimos do mês", titulo,
-                     "Planilha Devoluções, filtrada pela data do pedido de envio. “Desconsiderado” não entra.", tab, antes=antes,
+                     f"Planilha Devoluções, pedidos de envio de {nome_mes}.", tab, antes=antes,
                      titulo_cont=f"Empréstimos de {nome_mes}")
 
     # devoluções: consumível × reparável, base inteira
@@ -687,8 +863,7 @@ def _emprestimos(mt, do_mes, todos, nome_mes, hoje):
     s = mt.novo()
     pct = 100 * c_ok / c_total if c_total else 0
     s.h2(f"Devoluções: {br(pct, 1)}% das unidades consumíveis retiradas voltaram com baixa")
-    s.sub("Planilha Devoluções, todos os meses, em unidades. Consumível (CAT C) dá baixa só com “OK” (entrega no PAMA-LS "
-          "conferida pela Fiscalização). Reparável (CAT R/T) não dá baixa: só se controla o fluxo.")
+    s.sub("Planilha Devoluções, todos os meses, em unidades.")
     (xe, le), (xd, ld) = _duas_colunas(s, 0.5, 14)
     y0 = s.y
     s.h2("Consumíveis", x=xe, largura_px=le)
@@ -743,9 +918,10 @@ def _reparaveis(mt, abertas):
     n_fab = total - n_emp - n_ter
     s = mt.novo()
     s.h2(f"Reparáveis: {total} OS em aberto, {n_emp} com a VEE ONE e {n_ter} nas terceirizadas")
-    s.sub("Controle reparáveis C-98 (aba Divulgação), só as OS em aberto (ST_OS diferente de “OS concluída”).")
+    s.sub("Controle reparáveis C-98, OS em aberto.")
     s.faixa([(str(total), "OS em aberto"), (str(n_emp), "com a empresa\n(VEE ONE)"), (str(n_ter), "nas terceirizadas"),
              (str(n_fab), "nas bases FAB\nou em branco")])
+    s.legenda([(VINHO, "com a empresa"), (MUTED, "terceirizada"), (INK, "base FAB ou em branco")])
     (xe, le), (xd, ld) = _duas_colunas(s, 0.5, 14)
     y0 = s.y
     cont = onde.value_counts()
@@ -757,7 +933,6 @@ def _reparaveis(mt, abertas):
         itens.append(("outros", resto, INK))
     itens = [("em branco" if k == "sem registro" else k, v, cor) for k, v, cor in itens]
     s.texto(xe, y0, "Onde se encontra", 10, "sans", 600)
-    s.texto(xe + le, y0, "vinho: empresa · cinza: terceirizada · grafite: FAB", 8.2, "sans", 400, MUTED, ancora="ra")
     yb = barras(s, xe, y0 + 6 * MM, le, itens, tam_pt=9.4, alt_barra_mm=3.0, gap_mm=1.6, larg_rotulo_px=34 * MM)
     cond = abertas["condicao"].fillna("em branco").astype(str).str.strip().replace("", "em branco").value_counts()
     s.texto(xd, y0, "Condição", 10, "sans", 600)
@@ -787,8 +962,7 @@ def _atrasos(mt, abertas, concl, ini, fim, nome_mes):
     _tabela_paginada(mt, "atrasos em aberto",
                      f"Atrasos: {len(abertas)} {plural(len(abertas), 'emergência em aberto', 'emergências em aberto')}, "
                      f"{atrasadas} {plural(atrasadas, 'atrasada', 'atrasadas')}",
-                     "Situação de agora, qualquer mês. Só provedor VEE ONE; comentário de cancelamento na coluna U tira a "
-                     "emergência da lista (mesma regra do site).", tab, antes=antes, titulo_cont="Atrasos em aberto")
+                     "Emergências VEE ONE em aberto.", tab, antes=antes, titulo_cont="Atrasos em aberto")
 
     total = len(concl)
     no_prazo = int((concl["dias_atraso"] <= 0).sum())
@@ -812,8 +986,48 @@ def _atrasos(mt, abertas, concl, ini, fim, nome_mes):
 
     tab = Tabela(cols, linhas, LARG_UTIL, 8.2)
     _tabela_paginada(mt, "entregas do mês", f"Entregas de {nome_mes}: {no_prazo} de {total} no prazo ({br(pct)}%)",
-                     "Todo item VEE ONE atendido ou cancelado no mês, de qualquer aeronave ou tipo de emergência.", tab,
+                     "Emergências VEE ONE atendidas ou canceladas no mês.", tab,
                      antes=antes2, titulo_cont=f"Entregas de {nome_mes}")
+
+
+COR_ESTA_COM = {"Fiscalização": VINHO, "VEE ONE": AMBAR, "a confirmar": MUTED}
+
+
+def _esta_com(obs, situacao):
+    """Com quem está o orçamento, pelo que a coluna Observação diz que se aguarda
+    (pedido do Wallace, 31/12/2026: "etiqueta por onde tá ... aguardando meu
+    despacho ... tá com a empresa"). O arquivo orcamentos_esta_com.json corrige
+    o que a regra não acertar."""
+    t_todo = str(obs or "").lower()
+    aguardando = [f for f in re.split(r"(?<=[.;])\s+", t_todo) if "aguard" in f]
+    for t in ([aguardando[-1]] if aguardando else []) + [t_todo]:
+        quem = _quem(t)
+        if quem:
+            return quem
+    return "a confirmar"
+
+
+def _quem(t):
+    if re.search(r"decis[aã]o do fiscal|despacho do fiscal|em rascunho|aguardando (o )?fiscal", t):
+        return "Fiscalização"
+    m = re.search(r"despacho d[oa] (maj|cap|ten|cel|cmt)\.?\s+([a-zà-ú]+)", t)
+    if m:
+        return f"{m.group(1).capitalize()} {m.group(2).capitalize()}"
+    if "ten ariane" in t or ("cdcp" in t and "pedida" in t):
+        return "CDCP"
+    if re.search(r"aguardando or[cç]amento e pesquisa", t):
+        return "VEE ONE e TPLJ"
+    if re.search(r"aguardando (itens|ci[eê]ncia|entrega|o or[cç]amento)|previs[aã]o da empresa", t):
+        return "VEE ONE"
+    if "tplj" in t and "aguardando" in t:
+        return "TPLJ"
+    return None
+
+
+def _rotulo_esta_com(quem):
+    artigos = {"Fiscalização": "com a Fiscalização", "VEE ONE": "com a VEE ONE", "TPLJ": "com a TPLJ", "CDCP": "com o CDCP",
+               "VEE ONE e TPLJ": "com a VEE ONE e a TPLJ", "a confirmar": "a confirmar"}
+    return artigos.get(quem, f"com o {quem}")
 
 
 def _orcamentos(mt, df):
@@ -823,6 +1037,10 @@ def _orcamentos(mt, df):
     faturados = orc[orc["numero_nota_fiscal"].notna()].copy().sort_values("data_dt", ascending=False)
     abertos["previsto"] = pd.to_numeric(abertos["pendente"], errors="coerce")
     total_prev = abertos["previsto"].sum()
+    correcoes = {}
+    caminho = PASTA_COMPLEMENTOS / "orcamentos_esta_com.json"
+    if caminho.exists():
+        correcoes = json.loads(caminho.read_text(encoding="utf-8"))
 
     def modulo(v):
         return {2: "II", 3: "III", 1: "I"}.get(int(v), str(v)) if pd.notna(v) else ""
@@ -830,106 +1048,98 @@ def _orcamentos(mt, df):
     def nome_orc(ref):
         return re.sub(r"^Módulo\s+I+\s*[–-]\s*", "", str(ref)).strip()
 
+    def numero(ref):
+        g = re.search(r"Orçamento\s+(\d{1,2}/\d{2}|\d+)", str(ref))
+        return g.group(1) if g else ""
+
+    abertos["quem"] = [correcoes.get(numero(r["referencia"])) or _esta_com(r.get("observacao"), r["situacao"])
+                       for _, r in abertos.iterrows()]
+    ordem_quem = lambda q: (0 if q == "Fiscalização" else 2 if q == "VEE ONE" else 3 if q == "a confirmar" else 1)  # noqa: E731
+    abertos["ordem"] = abertos["quem"].map(ordem_quem)
     linhas = []
-    for _, r in abertos.sort_values(["modulo", "referencia"]).iterrows():
+    for _, r in abertos.sort_values(["ordem", "quem", "modulo", "referencia"]).iterrows():
         obs = sem_assinatura(r.get("observacao")) or str(r["situacao"])
-        sit = str(r["situacao"])
-        linhas.append([nome_orc(r["referencia"]), modulo(r["modulo"]),
+        cor = COR_ESTA_COM.get(r["quem"], AZUL)
+        linhas.append([(_rotulo_esta_com(r["quem"]), {"cor": cor, "marca": True}), nome_orc(r["referencia"]), modulo(r["modulo"]),
                        (moeda(r["previsto"]) if pd.notna(r["previsto"]) else "sem valor ainda", None if pd.notna(r["previsto"]) else "muted"),
-                       sit, obs])
-    cols = [dict(t="Orçamento", quebra=True, max_mm=62), dict(t="Módulo"), dict(t="Valor aprovado ou estimado", al="r"),
-            dict(t="Situação na planilha", quebra=True, max_mm=30), dict(t="Andamento (planilha 005 online)", quebra=True)]
+                       obs])
+    cols = [dict(t="Está com"), dict(t="Orçamento", quebra=True, max_mm=55), dict(t="Módulo"),
+            dict(t="Valor aprovado ou estimado", al="r"), dict(t="Andamento (planilha 005 online)", quebra=True)]
 
     def antes(s):
-        por_mod = abertos.groupby("modulo")["previsto"].sum()
-        itens = [(str(len(abertos)), "orçamentos pedidos\nainda sem NF"), (moeda(total_prev), "valor aprovado ou\nestimado, somado")]
-        for mdl, v in por_mod.items():
-            itens.append((moeda(v), f"Módulo {modulo(mdl)}"))
-        s.faixa(itens, gap_mm=14, tam_num=17)
+        cont = abertos.groupby("quem").size()
+        grupos = [("Fiscalização", "com a Fiscalização"), ("VEE ONE", "com a VEE ONE")]
+        itens = [(str(len(abertos)), "orçamentos pedidos\nainda sem NF"), (moeda(total_prev), "aprovado ou\nestimado")]
+        for q, rot in grupos:
+            if cont.get(q):
+                itens.append((str(int(cont[q])), rot))
+        outros = int(sum(v for q, v in cont.items() if q not in ("Fiscalização", "VEE ONE", "a confirmar")))
+        if outros:
+            itens.append((str(outros), "com outros setores"))
+        if cont.get("a confirmar"):
+            itens.append((str(int(cont["a confirmar"])), "a confirmar"))
+        s.faixa(itens, gap_mm=13, tam_num=19)
 
     tab = Tabela(cols, linhas, LARG_UTIL, 8, min_pt=6.8)
     mt.secao("Orçamentos dos Módulos II e III")
     _tabela_paginada(mt, "orçamentos em andamento",
                      f"Orçamentos: {len(abertos)} em andamento, {moeda(total_prev)} aprovados ou estimados",
-                     "Planilha 005 online, linhas de orçamento sem NF. Valor da coluna Pendente; andamento da coluna Observação.",
-                     tab, antes=antes, titulo_cont="Orçamentos em andamento")
+                     "Planilha 005 online, orçamentos sem NF.", tab, antes=antes, titulo_cont="Orçamentos em andamento")
 
     linhas = []
     for _, r in faturados.iterrows():
         sit = str(r["situacao"])
         linhas.append([nome_orc(r["referencia"]), modulo(r["modulo"]), nf(r["numero_nota_fiscal"]), f_data(r["data_dt"]),
-                       moeda(r["valor_nfs"]), (sit, None if sit.startswith(("Pago", "Liquidado")) else "neg"),
-                       f_data(r.get("data_pagamento")), str(r.get("empenho") or "").replace("nan", "").replace("\n", " ")])
+                       moeda(r["valor_nfs"]), (sit, _estilo_situacao(sit)), f_data(r.get("data_pagamento")),
+                       str(r.get("empenho") or "").replace("nan", "").replace("\n", " ")])
     cols = [dict(t="Orçamento", quebra=True), dict(t="Módulo"), dict(t="NF"), dict(t="Emissão"), dict(t="Valor da NF", al="r"),
             dict(t="Situação"), dict(t="Pagamento (OB)"), dict(t="Empenho", quebra=True, max_mm=45)]
-    tab = Tabela(cols, linhas, LARG_UTIL, 8.4)
-    soma = faturados["valor_nfs"].sum()
-    _tabela_paginada(mt, "orçamentos faturados",
-                     f"Orçamentos faturados: {len(faturados)} NFs, {moeda(soma)}",
-                     "Planilha 005 online, linhas de orçamento com NF, da mais recente para a mais antiga.", tab,
-                     titulo_cont="Orçamentos faturados")
+    tab = Tabela(cols, linhas, LARG_UTIL, 8.6)
+    _tabela_paginada(mt, "orçamentos faturados", f"Orçamentos faturados: {len(faturados)} NFs, {moeda(faturados['valor_nfs'].sum())}",
+                     "Planilha 005 online, orçamentos com NF.", tab, titulo_cont="Orçamentos faturados")
 
 
-def _como_conta(mt, c, nome_mes):
-    s = mt.novo()
-    (xe, le), (xd, ld) = _duas_colunas(s, 0.53, 12)
-    y0 = s.y
-    s.h2("Como o site faz a conta", x=xe, largura_px=le)
-    s.lista_numerada([
-        "Só entram emergências AIFP ou IPLR com “Estoque = Não”. ANCE e itens com estoque FAB não negativam.",
-        "A contagem começa no primeiro dia útil depois da data de informação da emergência (coluna INFO EMG).",
-        "Termina no dia anterior à data de atendimento (coluna Atd/cancelada).",
-        "Um avião com duas emergências abertas no mesmo dia perde um ponto só naquele dia.",
-        "Quando a base tira a peça de um avião e põe em outro, negativa o avião que ficou sem o item.",
-        "Se a FAB resolve a falta com peça própria, a emergência recebe baixa no dia em que a FAB resolveu "
-        "(“Atendida via ...”); se faltar de novo, abre-se outra.",
-        "Suspensão e isenção são decisões do Fiscal registradas na coluna U, com a justificativa embaixo do motivo na ficha.",
-        "“Cancelada” e “não é mais necessária” na coluna U tiram a emergência do cálculo.",
-    ], 10.6, x=xe, largura_px=le, entre_mm=0.8)
-    y_esq = s.y
-    s.y = y0
-    s.h2("Motivos e pesos", x=xd, largura_px=ld)
-    for txt in ["_antes do aviso_: a emergência estava aberta, mas a contagem só começa no dia útil seguinte à data de informação.",
-                "_estoque FAB_: atendida com estoque da FAB; não negativa.",
-                "_suspensa pelo Fiscal_ ou _isenção do Fiscal_: período ou emergência que o Fiscal tirou da conta na coluna U.",
-                "_cancelada ou desnecessária_: comentário de cancelamento; a emergência sai do cálculo.",
-                f"Pontos da MMAM: cada aeronave-dia negativado vale 100 ÷ ({len(c['dias_apurados'])} dias × aviões pontuados no dia). "
-                "Dia com duas emergências abertas no mesmo avião é dividido entre elas."]:
-        s.paragrafo(txt, 10.2, x=xd, largura_px=ld, depois_mm=1.6)
-    sem = [a for a in c["P"] if not (c["e_mes"].matricula_aeronave == a).any()]
-    if sem:
-        s.paragrafo("Sem emergência no mês: " + lista_e(f"FAB {a}" for a in sem) + ".", 10.2, x=xd, largura_px=ld, cor=MUTED)
-    s.nota(f"MMAM de {br(c['mmam_calc'])}% em {nome_mes}: média das médias diárias de aviões montados, {c['mont']} de {c['cel']} "
-           "aeronave-dias. Os números saem do mesmo cômputo do site; a MMAM oficial é a da RMA assinada.", 9.8, x=xd, largura_px=ld)
-    s.y = max(s.y, y_esq)
-    mt.fechar(s, "como o site faz a conta")
+
+def _mes_anterior(ano, mes):
+    return (ano - 1, 12) if mes == 1 else (ano, mes - 1)
 
 
-# ------------------------------------------------------------------------------------------ geração
 def gerar_apresentacao_completa(ano, mes, caminho_saida, caminho_pdf=None, usar_drive=True, hoje=None):
     """Gera o PPTX (uma imagem por lâmina) e o PDF do mês. Devolve um dict com
     os caminhos, o número de lâminas, os nomes de cada uma e os avisos de layout."""
     caminho_saida = Path(caminho_saida)
     caminho_pdf = Path(caminho_pdf) if caminho_pdf else caminho_saida.with_suffix(".pdf")
     c = cr.contexto(ano, mes)
+    ano_ant, mes_ant = _mes_anterior(ano, mes)
+    try:
+        c_ant = cr.contexto(ano_ant, mes_ant)
+    except FileNotFoundError:
+        c_ant = None  # sem cômputo do mês anterior: a capa e a virada do mês ficam sem a comparação
     nome_mes = f"{MESES[mes - 1]}/{ano}"
+    nome_ant = f"{MESES[mes_ant - 1]}/{ano_ant}"
     hoje = hoje or date(ano, mes, c["ult"])
-    mt = Montagem(f"Reunião Mensal de Acompanhamento do C-98, {nome_mes}",
-                  f"Elaborado pela Fiscalização com dados do site C-98A (planilhas de emergências, Devoluções, reparáveis e "
-                  f"005 online; cômputo até {date(ano, mes, c['ult']):%d/%m/%Y}).")
-    ind, motivo_ind = _indicadores_oficiais(ano, mes) if usar_drive else (None, "leitura do Drive desligada (--sem-drive)")
+    mt = Montagem(f"RMA de {nome_mes}",
+                  f"Fiscalização do Contrato 005, com dados do site C-98A (cômputo até {date(ano, mes, c['ult']):%d/%m/%Y}).")
+    if usar_drive:
+        ind, motivo_ind = _indicadores_oficiais(ano, mes)
+        ind_ant, _ = _indicadores_oficiais(ano_ant, mes_ant) if c_ant is not None else (None, None)
+    else:
+        ind, motivo_ind, ind_ant = None, "leitura do Drive desligada (--sem-drive)", None
     momentos = _complemento(ano, mes, "momentos")
     notas = _complemento(ano, mes, "notas") or {}
 
-    _capa(mt, c, nome_mes, date(ano, mes, c["ult"]))
-    mt.secao("Tabela 1.2: matriz aeronave × dia e MMAM")
+    _capa(mt, c, c_ant, ind, ind_ant, nome_mes, nome_ant)
+    if c_ant is not None:
+        mt.secao(f"De {MESES[mes_ant - 1]} para {MESES[mes - 1]}")
+        _gancho(mt, c, c_ant, ind, ind_ant, nome_mes, nome_ant)
+    mt.secao("Tabela 1.2: aeronave × dia e MMAM")
     _tabela_12(mt, c, ind, motivo_ind, nome_mes, hoje)
     mt.secao("Negativação por base e por avião")
     _resumo_bases(mt, c, nome_mes)
     _slides_avioes(mt, c, nome_mes, notas)
     _trocas(mt, c, momentos, nome_mes)
     df_pag, contrato = _carregar_pagamentos()
-    mt.secao("Pagamentos do Módulo I")
+    mt.secao("Pagamentos por módulo")
     _pagamentos(mt, df_pag, contrato)
     do_mes, todos = _carregar_emprestimos(ano, mes)
     mt.secao("Empréstimos e devoluções")
@@ -940,8 +1150,6 @@ def gerar_apresentacao_completa(ano, mes, caminho_saida, caminho_pdf=None, usar_
     mt.secao("Atrasos e entregas do mês")
     _atrasos(mt, abertas, concl, ini, fim, nome_mes)
     _orcamentos(mt, df_pag)
-    mt.secao("Como o site faz a conta")
-    _como_conta(mt, c, nome_mes)
     # a pauta precisa do número de cada seção: entra por último, na 2ª posição
     mt.secoes = [(t, p + 1) for t, p in mt.secoes]
     _objetivo_pauta(mt, nome_mes, MESES[mes - 1])
@@ -951,7 +1159,10 @@ def gerar_apresentacao_completa(ano, mes, caminho_saida, caminho_pdf=None, usar_
     se.salvar_pptx(finais, caminho_saida)
     se.salvar_pdf(finais, caminho_pdf)
     return {"pptx": caminho_saida, "pdf": caminho_pdf, "slides": len(finais), "nomes": mt.nomes, "avisos": mt.avisos,
-            "indicadores_oficiais": ind, "motivo_sem_indicadores": motivo_ind, "pngs": finais}
+            "indicadores_oficiais": ind if _oficial_completa(ind, c) else None, "planilha_lida": ind,
+            "motivo_sem_indicadores": motivo_ind if ind is None else
+            (None if _oficial_completa(ind, c) else f"{ind['arquivo']} ainda em preenchimento (PMAX {inteiro(ind['pont_max'])})"),
+            "pngs": finais}
 
 
 def gerar_apresentacao(ano, mes, caminho_saida, caminho_referencia=None):
