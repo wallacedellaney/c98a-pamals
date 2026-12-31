@@ -233,9 +233,9 @@ matricula,dia,fim_de_semana,projetado,montada
 2721,15,False,False,0
 2721,16,False,False,0
 2721,17,False,False,0
-2721,18,False,False,0
-2721,19,True,False,0
-2721,20,True,False,0
+2721,18,False,False,1
+2721,19,True,False,1
+2721,20,True,False,1
 2721,21,False,False,1
 2721,22,False,False,1
 2721,23,False,False,1
