@@ -29,7 +29,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2702,28,False,False,1
 2702,29,False,False,1
 2702,30,False,False,1
-2702,31,False,True,1
+2702,31,False,False,1
 2703,1,False,False,1
 2703,2,False,False,1
 2703,3,False,False,1
@@ -60,7 +60,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2703,28,False,False,1
 2703,29,False,False,1
 2703,30,False,False,1
-2703,31,False,True,1
+2703,31,False,False,1
 2704,1,False,False,1
 2704,2,False,False,1
 2704,3,False,False,1
@@ -91,7 +91,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2704,28,False,False,1
 2704,29,False,False,1
 2704,30,False,False,1
-2704,31,False,True,1
+2704,31,False,False,1
 2708,1,False,False,1
 2708,2,False,False,1
 2708,3,False,False,1
@@ -122,7 +122,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2708,28,False,False,1
 2708,29,False,False,1
 2708,30,False,False,1
-2708,31,False,True,1
+2708,31,False,False,1
 2709,1,False,False,1
 2709,2,False,False,1
 2709,3,False,False,1
@@ -153,7 +153,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2709,28,False,False,0
 2709,29,False,False,0
 2709,30,False,False,0
-2709,31,False,True,0
+2709,31,False,False,0
 2719,1,False,False,1
 2719,2,False,False,1
 2719,3,False,False,0
@@ -184,7 +184,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2719,28,False,False,1
 2719,29,False,False,1
 2719,30,False,False,1
-2719,31,False,True,1
+2719,31,False,False,1
 2720,1,False,False,1
 2720,2,False,False,1
 2720,3,False,False,1
@@ -215,7 +215,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2720,28,False,False,1
 2720,29,False,False,1
 2720,30,False,False,1
-2720,31,False,True,1
+2720,31,False,False,1
 2721,1,False,False,0
 2721,2,False,False,1
 2721,3,False,False,0
@@ -246,7 +246,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2721,28,False,False,1
 2721,29,False,False,1
 2721,30,False,False,1
-2721,31,False,True,1
+2721,31,False,False,1
 2722,1,False,False,1
 2722,2,False,False,1
 2722,3,False,False,1
@@ -277,7 +277,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2722,28,False,False,1
 2722,29,False,False,1
 2722,30,False,False,1
-2722,31,False,True,1
+2722,31,False,False,1
 2723,1,False,False,0
 2723,2,False,False,1
 2723,3,False,False,1
@@ -308,7 +308,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2723,28,False,False,1
 2723,29,False,False,1
 2723,30,False,False,1
-2723,31,False,True,1
+2723,31,False,False,1
 2727,1,False,False,1
 2727,2,False,False,1
 2727,3,False,False,1
@@ -339,7 +339,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2727,28,False,False,1
 2727,29,False,False,1
 2727,30,False,False,1
-2727,31,False,True,1
+2727,31,False,False,1
 2728,1,False,False,1
 2728,2,False,False,1
 2728,3,False,False,1
@@ -370,7 +370,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2728,28,False,False,1
 2728,29,False,False,1
 2728,30,False,False,1
-2728,31,False,True,1
+2728,31,False,False,1
 2729,1,False,False,1
 2729,2,False,False,1
 2729,3,False,False,0
@@ -401,7 +401,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2729,28,False,False,1
 2729,29,False,False,1
 2729,30,False,False,1
-2729,31,False,True,1
+2729,31,False,False,1
 2731,1,False,False,1
 2731,2,False,False,1
 2731,3,False,False,1
@@ -432,7 +432,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2731,28,False,False,1
 2731,29,False,False,1
 2731,30,False,False,1
-2731,31,False,True,1
+2731,31,False,False,1
 2732,1,False,False,1
 2732,2,False,False,1
 2732,3,False,False,1
@@ -463,7 +463,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2732,28,False,False,1
 2732,29,False,False,1
 2732,30,False,False,1
-2732,31,False,True,1
+2732,31,False,False,1
 2733,1,False,False,1
 2733,2,False,False,1
 2733,3,False,False,1
@@ -494,7 +494,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2733,28,False,False,1
 2733,29,False,False,1
 2733,30,False,False,1
-2733,31,False,True,1
+2733,31,False,False,1
 2736,1,False,False,1
 2736,2,False,False,1
 2736,3,False,False,1
@@ -525,7 +525,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2736,28,False,False,1
 2736,29,False,False,1
 2736,30,False,False,1
-2736,31,False,True,1
+2736,31,False,False,1
 2737,1,False,False,1
 2737,2,False,False,1
 2737,3,False,False,1
@@ -556,7 +556,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2737,28,False,False,1
 2737,29,False,False,1
 2737,30,False,False,1
-2737,31,False,True,1
+2737,31,False,False,1
 2738,1,False,False,1
 2738,2,False,False,1
 2738,3,False,False,1
@@ -587,7 +587,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2738,28,False,False,1
 2738,29,False,False,1
 2738,30,False,False,1
-2738,31,False,True,1
+2738,31,False,False,1
 2739,1,False,False,1
 2739,2,False,False,1
 2739,3,False,False,1
@@ -618,7 +618,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2739,28,False,False,1
 2739,29,False,False,1
 2739,30,False,False,1
-2739,31,False,True,1
+2739,31,False,False,1
 2740,1,False,False,1
 2740,2,False,False,1
 2740,3,False,False,1
@@ -649,7 +649,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2740,28,False,False,1
 2740,29,False,False,1
 2740,30,False,False,1
-2740,31,False,True,1
+2740,31,False,False,1
 2741,1,False,False,1
 2741,2,False,False,1
 2741,3,False,False,1
@@ -680,7 +680,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2741,28,False,False,1
 2741,29,False,False,1
 2741,30,False,False,1
-2741,31,False,True,1
+2741,31,False,False,1
 2742,1,False,False,1
 2742,2,False,False,1
 2742,3,False,False,1
@@ -711,7 +711,7 @@ matricula,dia,fim_de_semana,projetado,montada
 2742,28,False,False,1
 2742,29,False,False,1
 2742,30,False,False,1
-2742,31,False,True,1
+2742,31,False,False,1
 2743,1,False,False,1
 2743,2,False,False,1
 2743,3,False,False,1
@@ -742,4 +742,4 @@ matricula,dia,fim_de_semana,projetado,montada
 2743,28,False,False,1
 2743,29,False,False,1
 2743,30,False,False,1
-2743,31,False,True,1
+2743,31,False,False,1
