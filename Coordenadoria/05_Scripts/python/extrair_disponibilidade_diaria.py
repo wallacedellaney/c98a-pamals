@@ -24,7 +24,7 @@ instruções.
 """
 
 import re
-from datetime import date
+from datetime import date, timedelta
 
 import pandas as pd
 
@@ -67,12 +67,24 @@ RE_AERONAVE = re.compile(r"^\[\s?\]\s*(\d{3,4})\s*-\s*([A-Z]{1,3})(?:\s*-\s*(.*)
 RE_DPE_SPLIT = re.compile(r"\s*-\s*DPE\s*:\s*", re.IGNORECASE)
 RE_DATA_COMPLETA = re.compile(r"^(\d{2})/(\d{2})/(\d{4})")
 RE_DATA_CURTA = re.compile(r"^(\d{2})/(\d{2})$")
+RE_DATA_ANO_CURTO = re.compile(r"^(\d{2})/(\d{2})/(\d{2})$")
 
 TITULOS_CONHECIDOS = {"RESUMO:", "Disponibilidade", "Previsão de disponibilidade semanal", "Esforço Aéreo"}
 
 
-def _parse_dpe(texto, ano_referencia):
-    """Tenta achar uma data concreta (DD/MM ou DD/MM/AAAA) no texto do DPE.
+def _data_sem_ano(dia, mes, referencia):
+    """Ano mais próximo do relatório: "10/01" num relatório de dezembro é do ano
+    seguinte, e "28/12" num relatório de janeiro é do ano anterior."""
+    data = date(referencia.year, mes, dia)
+    if referencia - data > timedelta(days=180):
+        return date(referencia.year + 1, mes, dia)
+    if data - referencia > timedelta(days=180):
+        return date(referencia.year - 1, mes, dia)
+    return data
+
+
+def _parse_dpe(texto, referencia):
+    """Tenta achar uma data concreta (DD/MM, DD/MM/AA ou DD/MM/AAAA) no texto do DPE.
     Se não achar, retorna (None, texto) — condição em texto livre, sem inventar data."""
     if not texto:
         return None, None
@@ -92,11 +104,18 @@ def _parse_dpe(texto, ano_referencia):
             return date(int(y), int(mth), int(d)), texto
         except ValueError:
             return None, texto
+    m = RE_DATA_ANO_CURTO.match(texto_limpo)
+    if m:
+        d, mth, y = m.groups()
+        try:
+            return date(2000 + int(y), int(mth), int(d)), texto
+        except ValueError:
+            return None, texto
     m = RE_DATA_CURTA.match(texto_limpo)
     if m:
         d, mth = m.groups()
         try:
-            return date(ano_referencia, int(mth), int(d)), texto
+            return _data_sem_ano(int(d), int(mth), referencia), texto
         except ValueError:
             return None, texto
     return None, texto
@@ -233,7 +252,7 @@ def parse_relatorio(caminho):
                 ocorrencia = partes[0].strip() or None
                 if len(partes) > 1:
                     dpe_texto = partes[1].strip()
-            dpe_data, dpe_condicao = _parse_dpe(dpe_texto, resumo["data_referencia"].year)
+            dpe_data, dpe_condicao = _parse_dpe(dpe_texto, resumo["data_referencia"])
             aeronaves.append({
                 "matricula": matricula,
                 "unidade": unidade_atual,

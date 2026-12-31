@@ -74,6 +74,13 @@ FONTES = [
         "_chave": None,
     },
     {
+        "Informação": "O que não bate",
+        "De onde vem": "Disponibilidade Diária + planilha \"Prazo das emergências - C-98\" (todos os provedores)",
+        "Como é atualizado": "Calculado na hora, a partir das duas fontes",
+        "Frequência": "Junto com as duas fontes",
+        "_chave": None,
+    },
+    {
         "Informação": "Dashboard Geral",
         "De onde vem": "Combina RAC + Disponibilidade Diária + Vencimentos + Diagonal",
         "Como é atualizado": "Sem fonte própria — acompanha as 4 acima",

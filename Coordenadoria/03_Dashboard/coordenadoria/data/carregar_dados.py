@@ -51,6 +51,25 @@ def carregar_disponibilidade_diaria():
     return relatorios, aeronaves, mtime
 
 
+EMERGENCIAS_005 = (DASHBOARD_ROOT.parent / "Contrato 005" / "Dashboard" / "01_Bases_Originais"
+                   / "Prazo_Emergencias_C98" / "Prazo das emergencias - C-98 (Google Sheets).xlsx")
+
+
+def carregar_emergencias_completas():
+    """Planilha de emergências com todos os provedores (a base tratada do
+    Contrato 005 só guarda VEE ONE), mais a hora da última busca no Drive
+    (a data do arquivo na nuvem é a da publicação, não serve). Lida só quando
+    a página precisa."""
+    if not EMERGENCIAS_005.exists():
+        return pd.DataFrame(), None
+    controle = EMERGENCIAS_005.parents[2] / "02_Dados_Tratados" / "estado_atualizacoes.json"
+    buscada = None
+    if controle.exists():
+        buscada = _ler_json(str(controle), controle.stat().st_mtime).get("emergencias", {}).get("local_updated_at")
+    mtime = EMERGENCIAS_005.stat().st_mtime
+    return _ler_excel(str(EMERGENCIAS_005), mtime, sheet_name="Prazos das emergências", header=None, skiprows=2), buscada
+
+
 def carregar_vencimentos():
     caminho = DADOS_TRATADOS / "base_vencimentos_tratada.xlsx"
     if not caminho.exists():

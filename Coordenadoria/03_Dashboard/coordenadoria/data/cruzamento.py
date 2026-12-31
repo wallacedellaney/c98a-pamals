@@ -1,0 +1,174 @@
+"""Cruzamento da Disponibilidade Diária com a planilha de emergências inteira
+(todos os provedores). Só cálculo, sem Streamlit — usado pela página
+"O que não bate". Pedido do Wallace em 2026-12-31. Ver
+00_Instrucoes/disponibilidade_diaria.md, seção "O que não bate".
+"""
+
+import re
+from collections import Counter
+from datetime import date, datetime, timedelta
+
+import pandas as pd
+
+VOANDO = {"DI", "DO"}
+# Aeronaves em montagem ou paradas de longo prazo: concentram a maior parte
+# das emergências abertas e escondem o que trava o resto da frota.
+MONTAGEM = {"2726", "2728", "2730", "2734"}
+COLUNAS_RESUMO = {"DI": "di", "DO": "do_", "II": "ii", "IN": "in_", "ITR": "itr", "IT": "it",
+                  "IS": "is_", "IP": "ip", "AD": "ad"}
+TITULOS = {
+    "dpe-vencida": "DPE vencida", "dpe-hoje": "DPE hoje", "peca-depois": "Peça chega depois da DPE",
+    "peca-sem-data": "DPE com peça sem data", "contagem": "Quantidade de AIFP/IPLR diferente",
+    "voando-com-aifp": "Disponível com AIFP aberta", "sem-dpe": "Sem data de DPE",
+    "dpe-adiada": "DPE adiada", "semana": "Previsão da semana", "resumo": "Resumo da diária",
+    "diaria-velha": "Diária do dia", "baixa-siloms": "Baixa na planilha, aberta no SILOMS",
+}
+GRAVES = {"dpe-vencida", "dpe-hoje", "peca-depois", "peca-sem-data", "contagem", "voando-com-aifp", "diaria-velha"}
+
+
+def _texto(v):
+    return "" if v is None or (not isinstance(v, str) and pd.isna(v)) else " ".join(str(v).split())
+
+
+def _matricula(v):
+    return re.sub(r"\.0$", "", _texto(v))
+
+
+def _data(v):
+    if v is None or (not isinstance(v, str) and pd.isna(v)):
+        return None
+    if isinstance(v, datetime):
+        return v.date()
+    if isinstance(v, date):
+        return v
+    for formato in ("%d/%m/%Y", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(_texto(v)[:10], formato).date()
+        except ValueError:
+            continue
+    return None
+
+
+def frota_por_dia(aeronaves):
+    """{dia: {matrícula: situação do dia}} a partir da tabela Aeronaves."""
+    dias = {}
+    for r in aeronaves.to_dict("records"):
+        dias.setdefault(_data(r["data_referencia"]), {})[_matricula(r["matricula"])] = {
+            "unidade": _texto(r["unidade"]), "situacao": _texto(r["situacao"]), "ocorrencia": _texto(r["ocorrencia"]),
+            "dpe": _data(r["dpe_data"]), "condicao": _texto(r["dpe_condicao"])}
+    return dias
+
+
+def ler_emergencias(tabela):
+    """Linhas da aba "Prazos das emergências" (sem cabeçalho), de todos os provedores."""
+    itens = []
+    for r in tabela.itertuples(index=False):
+        r = list(r) + [None] * (23 - len(r))
+        if not _texto(r[0]) or not re.fullmatch(r"\d{6,}", _matricula(r[2])):
+            continue
+        dpe = _data(r[14])
+        itens.append({"numero": _matricula(r[2]), "item": _texto(r[4]), "aeronave": _matricula(r[6]),
+                      "tipo": _texto(r[8]), "prazo": _data(r[13]), "dpe": dpe,
+                      "siloms_aberta": "conclu" not in _texto(r[7]).lower(), "baixa": _texto(r[15]),
+                      "provedor": _texto(r[22]) or "Sem provedor"})
+    return itens
+
+
+def abertas(emergencias):
+    return [e for e in emergencias if e["siloms_aberta"] and not e["baixa"]]
+
+
+def ultimo_dia_util(hoje):
+    while hoje.weekday() > 4:
+        hoje -= timedelta(days=1)
+    return hoje
+
+
+def adiamentos(dias, matricula, ate):
+    """DPEs informadas na parada atual, da mais antiga para a mais nova, e o início da parada."""
+    vistos, desde = [], None
+    for d in sorted((x for x in dias if x <= ate), reverse=True):
+        a = dias[d].get(matricula)
+        if not a or a["situacao"] in VOANDO:
+            break
+        desde = d
+        if a["dpe"] and (not vistos or vistos[-1] != a["dpe"]):
+            vistos.append(a["dpe"])
+    return vistos[::-1], desde
+
+
+def _peca(e):
+    return f"{e['item']} ({e['numero']}, {e['provedor']})"
+
+
+def cruzar(dias, resumo, emergencias, hoje):
+    """Lista de achados da diária mais recente, os mais graves primeiro."""
+    ultimo = max(d for d in dias if d <= hoje)
+    frota, achados = dias[ultimo], []
+
+    def achado(regra, matricula, fato):
+        achados.append({"regra": regra, "titulo": TITULOS[regra], "aeronave": matricula, "fato": fato,
+                        "unidade": frota.get(matricula, {}).get("unidade", "")})
+
+    if ultimo < ultimo_dia_util(hoje):
+        achado("diaria-velha", "", f"A última diária é de {ultimo:%d/%m/%Y}; falta a de {ultimo_dia_util(hoje):%d/%m/%Y}.")
+    conta = Counter(a["situacao"] for a in frota.values())
+    for codigo, coluna in COLUNAS_RESUMO.items():
+        valor = resumo.get(coluna)
+        if valor is not None and not pd.isna(valor) and int(valor) != conta[codigo]:
+            achado("resumo", "", f"O resumo diz {int(valor)} {codigo}, mas a lista tem {conta[codigo]}.")
+
+    por_aviao, baixadas = {}, [e for e in emergencias if e["siloms_aberta"] and e["baixa"]]
+    for e in abertas(emergencias):
+        por_aviao.setdefault(e["aeronave"], []).append(e)
+    for mat, a in sorted(frota.items()):
+        travam = [e for e in por_aviao.get(mat, []) if e["tipo"] in ("AIFP", "IPLR")]
+        if a["situacao"] in VOANDO:
+            aifp = [e for e in travam if e["tipo"] == "AIFP"]
+            if aifp:
+                achado("voando-com-aifp", mat, f"{a['situacao']} na diária, com AIFP aberta: "
+                       + "; ".join(map(_peca, aifp)) + ".")
+            continue
+        if a["situacao"] in ("IP", "AD"):
+            continue
+        dpe = a["dpe"]
+        if dpe and dpe < hoje:
+            achado("dpe-vencida", mat, f"A DPE era {dpe:%d/%m/%Y} e a aeronave segue {a['situacao']} na diária de {ultimo:%d/%m}.")
+        elif dpe == hoje:
+            achado("dpe-hoje", mat, f"A DPE é hoje, {dpe:%d/%m/%Y}, e a aeronave segue {a['situacao']}.")
+        if mat in MONTAGEM:
+            continue
+        datas, desde = adiamentos(dias, mat, ultimo)
+        if len(datas) >= 3:
+            achado("dpe-adiada", mat, f"A DPE mudou {len(datas) - 1} vezes desde {desde:%d/%m/%Y}: "
+                   + ("… → " if len(datas) > 6 else "") + " → ".join(f"{d:%d/%m}" for d in datas[-6:]) + ".")
+        if not dpe:
+            achado("sem-dpe", mat, f"{a['situacao']} desde {desde:%d/%m/%Y}, DPE: "
+                   f"{(a['condicao'] or 'não informada').rstrip('.')}.")
+        m = re.search(r"(\d+)\s*(AIFP|IPLR)", a["ocorrencia"])
+        if m:
+            n = sum(e["tipo"] == m[2] for e in travam)
+            fechar = [e["numero"] for e in baixadas if e["aeronave"] == mat and e["tipo"] == m[2]]
+            if n != int(m[1]):
+                achado("contagem", mat, f"A diária diz {int(m[1])} {m[2]}; a planilha tem {n} em aberto"
+                       + (f" e {len(fechar)} com baixa, ainda abertas no SILOMS ({', '.join(fechar)})" if fechar else "") + ".")
+        if dpe:
+            tarde = [e for e in travam if e["dpe"] and e["dpe"] > dpe]
+            sem = [e for e in travam if not e["dpe"]]
+            if tarde:
+                achado("peca-depois", mat, f"DPE {dpe:%d/%m/%Y}, mas a peça chega depois: "
+                       + "; ".join(f"{_peca(e)}, {e['dpe']:%d/%m/%Y}" for e in tarde) + ".")
+            if sem:
+                achado("peca-sem-data", mat, f"DPE {dpe:%d/%m/%Y}, com peça sem data: " + "; ".join(map(_peca, sem[:4]))
+                       + (f" e mais {len(sem) - 4}" if len(sem) > 4 else "") + ".")
+    for mat in re.findall(r"\d{4}", _texto(resumo.get("previsao_semana_disponiveis_novas"))):
+        dpe = frota.get(mat, {}).get("dpe")
+        if dpe and dpe > ultimo + timedelta(days=7):
+            achado("semana", mat, f"Está na previsão da semana, mas a DPE é {dpe:%d/%m/%Y}.")
+    por_mat = Counter(e["aeronave"] for e in baixadas)
+    if baixadas:
+        achado("baixa-siloms", "", f"{len(baixadas)} emergências com baixa na planilha seguem abertas no SILOMS: "
+               + ", ".join(f"{m} ({n})" for m, n in sorted(por_mat.items())) + ".")
+    ordem = list(TITULOS)
+    achados.sort(key=lambda x: (x["regra"] not in GRAVES, ordem.index(x["regra"]), x["aeronave"]))
+    return ultimo, achados

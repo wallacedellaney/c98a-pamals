@@ -249,3 +249,18 @@ snapshot daquele dia (histórico do RAC só começa em 2026-07-06, ver
 `rac.md`) ou quando a aeronave não tinha nenhuma pendência registrada.
 
 Identidade visual: reaproveita os mesmos componentes/cores/tipografia já usados no RAC e no restante do site (ver `Contrato 005/Dashboard/00_Instrucoes/00_BRAND/identidade_visual.md`).
+
+## Página "O que não bate" (2026-12-31)
+
+Pedido do Wallace: cruzar a diária mais recente com a planilha de emergências
+**inteira** (todos os provedores; a base tratada do Contrato 005 só guarda VEE
+ONE). Regras em `coordenadoria/data/cruzamento.py`, tela em
+`coordenadoria/secoes/nao_bate.py`: DPE vencida, de hoje, adiada ou sem data;
+quantidade de AIFP/IPLR diferente; peça que chega depois da DPE ou sem data;
+disponível com AIFP aberta; baixa na planilha e aberta no SILOMS; resumo que
+não fecha. As aeronaves em montagem (2726, 2728, 2730 e 2734) ficam fora das
+regras de DPE adiada e de peça. A tela só mostra o fato, não altera nada.
+
+**Leitura da DPE (mesma data):** `15/01/27` passou a ser reconhecida, e a data
+sem ano usa o ano mais próximo do relatório (`10/01` em dezembro é do ano
+seguinte).

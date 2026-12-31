@@ -15,13 +15,14 @@ from shared import horario
 from coordenadoria.components.fontes_dados import secao_fontes_dados
 from coordenadoria.components.paleta import AMBER, SECONDARY, LINE, PANEL, STATUS, INK
 from coordenadoria.data.carregar_dados import carregar_tudo
-from coordenadoria.secoes import dashboard_geral, rac, disponibilidade_diaria, diagonal_manutencao, vencimentos, motores, previsao_mensal, rotina
+from coordenadoria.secoes import dashboard_geral, rac, disponibilidade_diaria, diagonal_manutencao, vencimentos, motores, previsao_mensal, rotina, nao_bate
 from coordenadoria.utils import atualizar_dados_rac
 
 PAGINAS = {
     "Dashboard": dashboard_geral,
     "RAC": rac,
     "Disponibilidade Diária": disponibilidade_diaria,
+    "O que não bate": nao_bate,
     "Diagonal de Manutenção": diagonal_manutencao,
     "Vencimentos": vencimentos,
     "Motores": motores,
@@ -123,7 +124,9 @@ h1 {{
     PAGINAS[st.session_state["coord_pagina"]].render(dados)
 
     st.markdown('<div class="c98-nav"></div>', unsafe_allow_html=True)
-    nav_cols = st.columns(len(PAGINAS))
+    # Duas fileiras: com 9 páginas numa só, os nomes ficavam cortados.
+    por_fileira = (len(PAGINAS) + 1) // 2
+    nav_cols = [*st.columns(por_fileira), *st.columns(por_fileira)]
     for col, nome in zip(nav_cols, PAGINAS):
         with col:
             ativo = nome == st.session_state["coord_pagina"]
