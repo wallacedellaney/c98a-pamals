@@ -84,7 +84,7 @@ FONTES = [
     },
     {
         "Informação": "Apresentação (RMA)",
-        "De onde vem": 'Nossa própria base (Cômputo/Empréstimos/Reparáveis/Pagamentos/Atrasos) + planilha oficial "RMA em andamento" (Drive)',
+        "De onde vem": 'Nossa própria base (Cômputo/Emergências/Empréstimos/Reparáveis/Pagamentos e orçamentos/Atrasos) + planilha oficial "RMA em andamento" ou "Pré RMA" (Drive)',
         "Como é atualizado": "Gerada na hora, por clique no botão",
         "Frequência": "Sob demanda (manual)",
         "_chave": None,

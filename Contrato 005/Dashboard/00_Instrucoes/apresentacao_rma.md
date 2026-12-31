@@ -1,155 +1,158 @@
-# Instruções — Apresentação (RMA)
+# Instruções: Apresentação (RMA)
 
 ## O que é
 
-Gera a apresentação de PowerPoint da RMA (Reunião Mensal de Acompanhamento)
-de um mês de referência, puxando os dados da nossa própria plataforma em
-vez de pedir pra montar/printar tela por tela todo mês. Script:
-`05_Scripts/python/gerar_apresentacao_rma.py`. Botão: aba "Apresentação
-(RMA)" dentro de Fechamento Mensal.
+Gera a apresentação da RMA (Reunião Mensal de Acompanhamento) de um mês de
+referência com os dados da nossa própria plataforma. Botão: aba
+"Apresentação (RMA)" em Fechamento Mensal (só no site principal; o site da
+empresa, 005CELOG2025, não tem a aba). Sai um PowerPoint com uma imagem por
+lâmina (16:9) e um PDF com as mesmas páginas, para baixar. Não sobe para o
+Drive sozinho.
 
-**2026-07-13: recriado.** O arquivo (script + esta doc + o botão no site)
-tinha sido removido da pasta (Wallace: "vc tirou a parte do slide?" — não
-fui eu, presumi ser intencional; resposta: "sim, é para ter"). Recuperado
-com alta fidelidade a partir do bytecode ainda em cache
-(`__pycache__/gerar_apresentacao_rma.cpython-314.pyc`, compilado em
-2026-07-12 — o Python 3.14 é recente demais pros decompiladores existentes
-(`decompyle3` etc.) suportarem, então a reconstrução foi via
-`dis`/`marshal` direto: docstrings, constantes (cores, índices de slide,
-colunas), assinaturas de função e nomes referenciados vieram exatos do
-bytecode; a lógica de cada função foi reconstruída a partir disso + do
-histórico da conversa) + `RMA_referencia.pptx` baixado de novo do Drive
-(pasta de Junho/2026 — "RMA JUNHO.pptx"). Testado de ponta a ponta de
-novo (28 slides, sem overflow, sem exceção) antes de considerar pronto.
+**2026-12-31: refeita no padrão da cronologia ilustrada.** O Wallace aprovou
+o padrão em 30/12/2026 (aviões desenhados por momento, matriz por base, ficha
+de cada avião com em aberto × negativado e o motivo, linha do tempo das
+emergências; ver a skill `cronologia-aeronaves`) e pediu a apresentação
+inteira da RMA nesse padrão. A versão anterior partia de
+`04_Relatorios/RMA_referencia.pptx` (cópia de junho/2026) e trocava slides
+nativos; esse arquivo continua no repositório, mas não é mais usado.
 
-## Como usa a base
+## Arquivos
 
-Reaproveita `04_Relatorios/RMA_referencia.pptx` só como BASE de
-layout/estilo (índices de slide fixos, ver constantes `SLIDE_*` no
-script) — a intenção (Wallace, 2026-07-11) é puxar os DADOS todos da
-nossa própria plataforma, com exceção da Utilização (só existe como PDF
-externo). Se um mês novo mudar a estrutura de slides da referência (nº de
-slides, ordem), os índices `SLIDE_TITULO`/`SLIDE_OBJETIVO`/
-`SLIDES_MATRIZ`/`SLIDE_PAGAMENTOS`/`SLIDE_EMPRESTIMOS`/
-`SLIDES_REPARAVEIS`/`SLIDE_EMPRESTIMOS_DASHBOARD`/`SLIDE_ATRASOS_DASHBOARD`
-no topo do script precisam ser conferidos de novo.
+- `05_Scripts/python/gerar_apresentacao_rma.py`: monta as seções e grava o
+  PPTX e o PDF (`gerar_apresentacao_completa`; `gerar_apresentacao` mantém a
+  assinatura antiga e devolve o caminho do PPTX).
+- `05_Scripts/python/slides_editorial.py`: desenho com Pillow (lâmina,
+  texto com quebra, faixa de números, legenda com hachura, tabela booktabs
+  com paginação, aviões, barras, PPTX e PDF).
+- `05_Scripts/python/cronologia_rma.py`: dados e painéis da cronologia
+  (matriz por base, ficha do avião, trocas, momentos) e o peso na MMAM.
+  Portado de `~/Claude/.agents/skills/cronologia-aeronaves/gerar_cronologia.py`,
+  que usa Chrome e só roda no Mac.
+- `shared/fontes/`: Noto Serif (no lugar da Charter) e Lato (no lugar da
+  Avenir Next), licença OFL (`LICENSE_OFL.txt`). Charter e Avenir Next são
+  da Apple e não podem ir para o repositório, que é público.
+- `04_Relatorios/apresentacao_rma/AAAA-MM_momentos.json` (opcional): os
+  momentos da troca, no formato da skill (`exemplo_momentos_babr_2026-12.json`).
+  Só com o que a base informou; não inventar datas.
+- `04_Relatorios/apresentacao_rma/AAAA-MM_notas.json` (opcional):
+  `{"2721": "texto"}`, nota no slide do avião, só fatos com fonte.
+- `tests/test_apresentacao_rma.py`: gera dezembro/2026 sem o Drive e confere
+  avisos de layout, margens e rodapé limpos e os pesos fechando com a MMAM.
 
-## O que é gerado automaticamente
+## Por que imagem e não slide nativo
 
-- **Slide 1 (título) e 2 (objetivo)**: só troca o nome do mês (o mês é um
-  RUN isolado no texto), resto intocado.
-- **Slides 3 e 10 (Tabela 1.2 — matriz aeronave x dia + MMAM/P/PMAX/IFD)**:
-  **imagem** (não tabela nativa — pedido do Wallace em 2026-07-13, "a
-  imagem [...] ficou ruim, vamos colocar como uma foto que a gente produz
-  com base no fechamento e com base na aba 1.2 da rma"), renderizada com
-  Pillow (`_renderizar_matriz_imagem`, mesmo padrão dos anexos da Ata de
-  Reunião). A grade aeronave x dia (verde/amarelo/bege) e a linha "Média
-  Diária" vêm do Cômputo Mensal local (`df_matriz_mes`, calculado por nós);
-  os 4 números do resumo (MMAM/P/PMAX/IFD) vêm da planilha oficial "RMA em
-  andamento {MÊS}.xlsx" no Drive — mesma fonte que a Ata de Reunião usa
-  (`extrair_indicadores_rma`, importado de `gerar_ata_reuniao.py`), **não**
-  do resumo salvo por `calcular_computo_mensal.py` (que parou de gravar
-  esses 4 campos e, de qualquer forma, tinha uma pequena divergência
-  conhecida vs. o número oficial — ver `computo_mensal.md`).
-- **1 slide por aeronave que negativou** no mês: linha 1/0 do mês +
-  tabela das emergências responsáveis.
-- **Pagamentos**: tabela nativa (`base_pagamentos_tratada.xlsx`) + resumo
-  do contrato (total, liquidado, saldo a faturar).
-- **Empréstimos**: 3 slides — estatísticas do mês (3 gráficos: status,
-  categoria, top destinos, todos ponderados por quantidade — "as vezes
-  uma linha tem 10 ea"), lista completa do mês (paginada, quantas lâminas
-  forem necessárias), estatística total (todos os meses).
-- **Reparáveis**: 1 slide só de estatísticas (total, com a empresa,
-  terceirizadas, bases FAB + 2 gráficos) — sem lista completa (pedido do
-  Wallace, "não precisa mandar a lista completa dos reparáveis não").
-- **Atrasos**: 2 slides nativos — "Situação Atual" (em aberto agora) e
-  "Entregas no Mês de Referência" (resumo + rosca + amostra), mesma lógica
-  de `_atrasos()` em `fechamento_mensal.py`.
-- **Removido** da referência: os slides-imagem dos antigos dashboards de
-  Empréstimos e Atrasos (eram só capturas de tela do nosso próprio site).
+O site roda no Streamlit Cloud, sem Chrome e sem as fontes do Mac. Desenhar
+cada lâmina com Pillow, com fontes embarcadas, dá o mesmo resultado no site e
+no Mac e permite conferir por código que nada passa do rodapé. Os slides do
+fechamento de dezembro (`gerar_slides_fechamento.py`), que o Wallace aprovou,
+também são uma imagem por lâmina. O desenho é feito no dobro do tamanho
+(5120 × 2880) e reduzido para 2560 × 1440; a saída final vai em PNG de 256
+cores (cai para menos da metade, sem diferença no texto). Dezembro/2026:
+26 lâminas, cerca de 4 MB cada arquivo, uns 25 segundos para gerar.
 
-## Removido (era conteúdo copiado, não produzido por nós)
+## Seções
 
-**2026-07-13**: Wallace — "lembra que as informações do slide são todas
-produzidas pela gente, o que tiver copiado tira". Achado um bug real: os
-slides 3-8 da referência (6 lâminas, tabelas com as emergências REAIS da
-empresa pra aeronaves específicas daquele mês) nunca eram removidos —
-ficavam sobrando no arquivo final, ao lado dos nossos slides novos por
-aeronave. Também os slides 10-12 (Utilização — fonte é um PDF externo,
-fora do nosso alcance —, tabela de Faturamento e Notas Fiscais) são só
-imagem copiada da apresentação real deles, nunca regenerada por nós.
-Os dois grupos agora são removidos sempre (`SLIDES_COPIADOS_EXTRAS = (10,
-11, 12)` + `elementos_aeronave_antigos`, mesmo padrão de identidade
-estável de elemento XML). Se um dia produzirmos Utilização/Faturamento/
-Notas Fiscais nós mesmos, trocar a remoção por um slide nativo.
+1. **Capa** (MMAM do cômputo, IFD, aeronave-dias negativados, montadas no
+   último dia, aviões negativados com dias e pontos) e **objetivo e pauta**
+   (a pauta numera o slide de cada seção; é desenhada por último).
+2. **Tabela 1.2**: matriz aeronave × dia agrupada pela base da emergência
+   (vermelho: negativado; hachura: AIFP ou IPLR aberta que não contou), com
+   os dias e a semana, "negativados no dia" e "montadas no dia (%)". À
+   direita, MMAM, P, PMAX e IFD da planilha oficial do mês no Drive
+   ("RMA em andamento {MÊS}.xlsx" ou "Pré RMA C-98 {Mês}-26.xlsx", mesma
+   leitura da Ata, `extrair_indicadores_rma`), e embaixo o cômputo do site.
+   Se o PMAX oficial não bate com os aeronave-dias do cômputo, o slide diz
+   que a planilha ainda não foi preenchida até o fim do mês. Sem a planilha
+   (credencial, pasta), o slide mostra os números do cômputo e o motivo.
+3. **Negativação por base e por avião**:
+   - resumo por base: dias, pontos da MMAM, emergências que negativaram e
+     "MMAM sem esses dias", com quanto faltou para IFD 1,00;
+   - um slide por avião negativado, em blocos por base (a base que mais
+     pesou primeiro): ficha (faixa de AIFP/IPLR em aberto, faixa
+     negativada, motivo em itálico de cada dia em aberto que não contou,
+     com a observação embaixo, trocas e linha do tempo), tabela com
+     emergência, PN, item, categoria, tipo, quantidade, DT_EMG, INFO EMG,
+     prazo, DPE da VEE ONE, estoque, período negativado, dias, pontos da
+     MMAM e atendimento, e a nota do avião (JSON do mês). Se a tabela não
+     cabe embaixo da ficha, vai para a lâmina seguinte.
+4. **Trocas de peça entre aviões**: momentos da troca (se houver o JSON) e
+   as trocas lidas da coluna U, 7 por lâmina.
+5. **Pagamentos do Módulo I** (faixa do contrato e uma linha por NF mensal),
+   **empréstimos do mês** (pelo pedido de envio) e **devoluções**
+   (consumível × reparável, base inteira, com a tabela por destino),
+   **reparáveis** (OS em aberto, onde se encontra e condição), **atrasos**
+   (em aberto agora, com a mesma regra da aba Atrasos: comentário de
+   cancelamento tira da lista) e **entregas do mês**.
+6. **Orçamentos dos Módulos II e III**: os em andamento (linhas de orçamento
+   sem NF na planilha 005 online, valor da coluna Pendente, andamento da
+   coluna Observação sem a assinatura) e os faturados (NF, situação,
+   pagamento, empenho).
+7. **Como o site faz a conta**, com os motivos e o peso.
 
-## Sem "brand" de slide
+## Peso na MMAM ("quanto pesou cada uma")
 
-Uma tentativa de identidade visual (fundo escuro + âmbar) foi feita e
-revertida a pedido do Wallace em 2026-07-12 ("ficou péssimo, kkkk, volta
-ao normal"). Os gráficos usam a paleta de cor de DADO do site (âmbar/
-ciano/verde/vermelho) — isso é cor de gráfico normal, não "brand" de
-slide/fundo.
-
-## Bugs já corrigidos (documentados pra não reintroduzir)
-
-- **Credencial do Google não materializada antes de gerar** (2026-07-16,
-  achado pelo Wallace: "Credencial do Google não encontrada em
-  /mount/src/c98a-pamals/.secrets/service_account.json"): o botão "Gerar
-  Apresentação (RMA)" chama `gerar_apresentacao_rma.py` que acessa o Drive
-  (`_baixar_rma_em_andamento`) via `shared/drive_sync.py` — mas
-  `drive_sync._obter_servico()` só enxerga a credencial como **arquivo em
-  disco** (`.secrets/service_account.json`), nunca como `st.secrets`
-  diretamente. Esse arquivo só existe se algo já chamou
-  `drive_sync.garantir_credencial_arquivo()` antes (o que os botões
-  "Atualizar dados" de MTA/TPJL/Contrato 005 já faziam, mas
-  "Gerar Apresentação (RMA)" nunca chamava). Num deploy novo do Streamlit
-  Cloud, se ninguém clicou em nenhum "Atualizar dados" antes de "Gerar
-  Apresentação", o arquivo simplesmente não existe ainda → erro. Corrigido
-  chamando `drive_sync.garantir_credencial_arquivo()` logo no início do
-  handler do botão, em `fechamento_mensal.py::_apresentacao_rma()` (mesma
-  correção em `_ata_reuniao()`, ver `ata_reuniao.md`).
-- **`python-pptx` faltando no `requirements.txt` do site publicado**
-  (2026-07-14, achado pelo Wallace: "apreserntacao mensal deu Falha ao
-  gerar a apresentação: No module named 'pptx'"): `gerar_apresentacao_rma.py`
-  é importado DIRETO no processo do Streamlit (`import gerar_apresentacao_rma`
-  em `fechamento_mensal.py`, não via subprocess) — então precisa das MESMAS
-  dependências do app no ambiente de deploy (Streamlit Cloud instala do zero
-  a partir do `requirements.txt` da raiz, diferente do Mac local, que já
-  tinha tudo instalado). O `requirements.txt` raiz só listava
-  streamlit/pandas/openpyxl/plotly/odfpy/google — faltava `python-pptx`
-  (Apresentação), e também `python-docx`/`Pillow` (usados por
-  `gerar_ata_reuniao.py`, importado do mesmo jeito pela aba "Ata de
-  Reunião" — teria quebrado igual na sequência). Adicionados os 3 no
-  `requirements.txt` raiz e no de `03_Dashboard/`.
-- **`motivos.csv` vazio quebrava com `EmptyDataError`** (2026-07-14, achado
-  pelo Wallace: "checa a apresentação de slide, deu erro"): um mês sem
-  nenhuma negativação de aeronave (ex.: 2025-12, fora do período com
-  histórico de emergências) grava um `_motivos.csv` de 0 bytes —
-  `pd.read_csv` direto quebrava. `_carregar_dados_mes` agora trata
-  `pd.errors.EmptyDataError` como "nenhuma aeronave negativou" (mesmo
-  resultado do `ValueError` já esperado pra esse caso), mesma correção
-  aplicada em `gerar_ata_reuniao.py` e no `carregar_computo_mensal` do site.
-- **Duplicidade de nome de parte XML**: sempre inserir TODOS os slides
-  novos antes de remover qualquer slide antigo, usando identidade estável
-  de elemento XML (não índice inteiro calculado à mão) — ver
-  `_slide_em_branco`/`_remover_slides`.
-- **Tabela sobrepondo caixa de resumo (Tabela 1.2)**: a altura REAL de uma
-  tabela depois de setar `rows[r].height` linha a linha é a soma dessas
-  alturas, não o valor "declarado" no `add_table()` — `_construir_tabela_matriz`
-  calcula a altura de linha a partir de um orçamento (reserva espaço pra
-  caixa de resumo abaixo) em vez de um valor fixo, senão sobrepõe com
-  meses de mais aeronaves.
-- **Título duplicado ("JUNHOJUNHO")**: o run "RMA " também é
-  `.isupper()`, então checar só "é maiúsculo" pra achar o run do mês é
-  errado — `_atualizar_titulo_objetivo` checa se o run é exatamente um
-  nome de mês (`t.strip() in MESES_PT_MAIUSCULO`).
+Pedido do Wallace (31/12/2026) para mostrar quanto vale cada emergência,
+cada avião e cada base. Um aeronave-dia negativado no dia d tira
+100 ÷ (dias apurados × aviões pontuados no dia d) pontos percentuais da
+MMAM; a soma de todos dá 100 − MMAM (`cronologia_rma.contexto` confere com
+`assert`). Quando duas emergências do mesmo avião estão abertas no mesmo
+dia, o dia é dividido entre elas. A coluna "Dias" conta só os dias que de
+fato negativaram (o período do cômputo menos suspensão ou isenção; ex.:
+FAB 2729 em dezembro, período 01 a 15/12, 13 dias porque 01 e 02/12 estavam
+suspensos).
 
 ## Teste manual (fora do site)
 
 ```
 cd "05_Scripts/python"
-python3 gerar_apresentacao_rma.py 2026 6
+python3 gerar_apresentacao_rma.py 2026 12
 ```
 
-Gera em `02_Dados_Tratados/atas/RMA_Junho_2026_TESTE.pptx`.
+Grava `02_Dados_Tratados/atas/RMA_Dezembro_2026_TESTE.pptx` e `.pdf` (não
+versionar). Opções: `--saida arquivo.pptx`, `--credencial caminho` (conta de
+serviço fora de `.secrets/`), `--sem-drive`, `--imagens pasta` (grava cada
+lâmina em PNG para conferir). Avisos de layout saem como `AVISO:` no fim.
+Depois de mudar o layout, rode `python3 -m unittest discover -s tests` e
+abra as lâminas como imagem.
+
+## Bugs já corrigidos (não reintroduzir)
+
+- **Credencial do Google não materializada antes de gerar** (2026-07-16):
+  `drive_sync._obter_servico()` só enxerga a credencial como arquivo em
+  `.secrets/service_account.json`. O botão chama
+  `drive_sync.garantir_credencial_arquivo()` antes de gerar. Mantido.
+- **`python-pptx` faltando no `requirements.txt`** (2026-07-14): o gerador é
+  importado direto no processo do Streamlit, então precisa das mesmas
+  dependências do site. A versão nova usa só python-pptx, Pillow e fpdf2,
+  já listados.
+- **`motivos.csv` vazio quebrava com `EmptyDataError`** (2026-07-14): mês sem
+  negativação grava o arquivo com 0 bytes. `cronologia_rma.carregar` trata
+  como "nenhum avião negativou" e a apresentação sai assim mesmo (antes
+  dava erro).
+- **Módulo antigo em memória depois do deploy** (nota de 27/11/2026 em
+  `fechamento_mensal.py`): o botão recarrega `slides_editorial`,
+  `cronologia_rma` e `gerar_apresentacao_rma` com `importlib.reload`, nessa
+  ordem.
+- **Datas ISO lidas com o dia primeiro** (2026-12-31, achado na conferência):
+  `pd.to_datetime(..., dayfirst=True)` em "2026-12-02" devolveu 12/02.
+  `f_data` só usa `dayfirst` em texto dd/mm/aaaa.
+- **Texto passando da margem** (2026-12-31): palavra maior que a linha (um
+  caminho de arquivo no motivo da falha do Drive) saía da página. A quebra
+  agora corta a palavra por caracteres e o motivo vira frase curta.
+- Bugs da versão antiga que deixaram de existir com o modelo novo: nome de
+  parte XML duplicado ao inserir/remover slides, tabela sobrepondo a caixa
+  de resumo da Tabela 1.2 e título duplicado "JUNHOJUNHO".
+
+## Removido em 2026-07-13 e mantido fora
+
+Conteúdo copiado da apresentação da empresa (Utilização, que vem de PDF
+externo, Faturamento e Notas Fiscais em imagem) não entra: "as informações
+do slide são todas produzidas pela gente" (Wallace, 2026-07-13).
+
+## Sem "brand" de slide
+
+O fundo escuro com âmbar foi revertido em 2026-07-12 ("ficou péssimo"). O
+padrão atual é o editorial da skill `relatorio-editorial-humano`: fundo
+branco, grafite, vinho para o que negativa ou falta, verde-petróleo para o
+que está com a peça, tabelas booktabs.

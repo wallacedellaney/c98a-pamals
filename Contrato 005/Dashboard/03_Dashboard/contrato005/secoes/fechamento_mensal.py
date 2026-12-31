@@ -677,36 +677,58 @@ def _financeiro_rma(mes_escolhido):
 def _apresentacao_rma(mes_escolhido):
     st.subheader(f"Apresentação (RMA) — {_formatar_mes(mes_escolhido)}")
     st.caption(
-        "Gera a apresentação de PowerPoint da RMA do mês, puxando tudo da nossa própria plataforma "
-        "(Cômputo Mensal, Reparáveis, Empréstimos, Pagamentos, Atrasos) — a partir do layout de "
-        "`04_Relatorios/RMA_referencia.pptx`. Ver 00_Instrucoes/apresentacao_rma.md. Só o download — "
-        "não sobe pro Drive sozinho (a conta de serviço não tem cota própria de armazenamento)."
+        "Slides da RMA do mês no padrão da cronologia ilustrada (aprovado pelo Wallace em 30/12/2026): capa e pauta, "
+        "Tabela 1.2 por base, negativação por base e por avião (ficha, emergências e peso de cada uma na MMAM), "
+        "trocas de peça, pagamentos, empréstimos e devoluções, reparáveis, atrasos e orçamentos. Sai em PowerPoint "
+        "(uma imagem por lâmina) e em PDF. Ver 00_Instrucoes/apresentacao_rma.md. Só o download: não sobe pro Drive."
     )
 
     ano, mes = mes_escolhido.year, mes_escolhido.month
     if st.button("📊 Gerar Apresentação (RMA)", key="apresentacao_gerar", width="stretch"):
-        with st.spinner("Montando a apresentação..."):
+        with st.spinner("Montando a apresentação (leva cerca de meio minuto)..."):
             try:
                 from shared import drive_sync
                 drive_sync.garantir_credencial_arquivo()
+                import importlib
+                import slides_editorial
+                import cronologia_rma
                 import gerar_apresentacao_rma
+                # No Streamlit Cloud o módulo antigo pode ficar em memória
+                # depois do deploy (ver nota de 27/11/2026 em carregar_projecao):
+                # recarrega na ordem das dependências.
+                for modulo in (slides_editorial, cronologia_rma, gerar_apresentacao_rma):
+                    importlib.reload(modulo)
                 nome_arquivo = f"RMA_{MESES_PT[mes - 1]}_{ano}.pptx"
                 caminho_saida = gerar_apresentacao_rma.DADOS_TRATADOS / "atas" / nome_arquivo
-                gerar_apresentacao_rma.gerar_apresentacao(ano, mes, caminho_saida)
-                st.session_state["apresentacao_gerada_caminho"] = str(caminho_saida)
-                st.session_state["apresentacao_gerada_nome"] = nome_arquivo
+                res = gerar_apresentacao_rma.gerar_apresentacao_completa(ano, mes, caminho_saida)
+                ind = res["indicadores_oficiais"]
+                st.session_state["apresentacao_gerada"] = {
+                    "pptx": str(res["pptx"]), "pdf": str(res["pdf"]), "nome": nome_arquivo, "slides": res["slides"],
+                    "avisos": res["avisos"],
+                    "fonte": (f"MMAM, P, PMAX e IFD da planilha oficial: {ind['arquivo']}" if ind
+                              else f"Planilha oficial do mês indisponível; números do cômputo do site ({res['motivo_sem_indicadores']})"),
+                }
             except Exception as e:
                 st.error(f"Falha ao gerar a apresentação: {e}")
 
-    if st.session_state.get("apresentacao_gerada_caminho"):
-        caminho = Path(st.session_state["apresentacao_gerada_caminho"])
-        if caminho.exists():
-            st.success("Apresentação gerada.")
-            with open(caminho, "rb") as f:
-                st.download_button(
-                    "⬇️ Baixar Apresentação (.pptx)", f.read(),
-                    file_name=st.session_state["apresentacao_gerada_nome"],
-                    mime="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    gerada = st.session_state.get("apresentacao_gerada")
+    if gerada and Path(gerada["pptx"]).exists():
+        st.success(f"Apresentação gerada: {gerada['slides']} lâminas.")
+        st.caption(gerada["fonte"])
+        for aviso in gerada["avisos"]:
+            st.warning(f"Conferir: {aviso}")
+        c1, c2 = st.columns(2)
+        with open(gerada["pptx"], "rb") as f:
+            c1.download_button(
+                "⬇️ Baixar PowerPoint (.pptx)", f.read(), file_name=gerada["nome"],
+                mime="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                key="apresentacao_baixar_pptx", width="stretch",
+            )
+        if Path(gerada["pdf"]).exists():
+            with open(gerada["pdf"], "rb") as f:
+                c2.download_button(
+                    "⬇️ Baixar PDF", f.read(), file_name=gerada["nome"].replace(".pptx", ".pdf"),
+                    mime="application/pdf", key="apresentacao_baixar_pdf", width="stretch",
                 )
 
 

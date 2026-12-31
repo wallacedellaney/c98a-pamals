@@ -1,0 +1,132 @@
+{
+ "titulo": "A FCU e a bomba passaram por três aviões da BABR em dezembro",
+ "fonte": "NF 2436, 2581 e 2588 e recibo HUB-1179 assinados; Ten Marinho e Cap Souto (grupo Demandas C-98 BABR); planilha de emergências de 30/12/2026.",
+ "aeronaves": [
+  "2709",
+  "2720",
+  "2721"
+ ],
+ "momentos": [
+  {
+   "data": "04/12",
+   "legenda": [
+    "FCU B10133, recebida em 19/11 para",
+    "o 2721, é reprovada no 2720"
+   ],
+   "estado": {
+    "2709": [
+     "com",
+     "com FCU e bomba"
+    ],
+    "2720": [
+     "sem",
+     "FCU B10133 reprovada|emergência 458"
+    ],
+    "2721": [
+     "sem",
+     "sem FCU e bomba|emergências 450 e 451"
+    ]
+   }
+  },
+  {
+   "data": "11/12",
+   "legenda": [
+    "PAMA-SP entrega",
+    "uma FCU ao 2720"
+   ],
+   "estado": {
+    "2709": [
+     "com",
+     "com FCU e bomba"
+    ],
+    "2720": [
+     "com",
+     "FCU revisada no PAMA-SP|458 atendida em 11/12"
+    ],
+    "2721": [
+     "sem",
+     "sem FCU e bomba|450 e 451 abertas"
+    ]
+   }
+  },
+  {
+   "data": "17 e 18/12",
+   "legenda": [
+    "VEE ONE entrega FCU e bomba",
+    "ao 2721; peças do 2709 vão ao 2720"
+   ],
+   "estado": {
+    "2709": [
+     "sem",
+     "sem FCU e bomba|em HSI desde 16/12"
+    ],
+    "2720": [
+     "com",
+     "FCU, bomba e governador|do 2709"
+    ],
+    "2721": [
+     "aguarda",
+     "FCU e bomba da VEE ONE|450 e 451 atendidas"
+    ]
+   },
+   "seta": [
+    "2709",
+    "2720",
+    "FCU, bomba e governador"
+   ]
+  },
+  {
+   "data": "21/12",
+   "legenda": [
+    "FCU e bomba que estavam no",
+    "2720 vão, limpas, para o 2721"
+   ],
+   "estado": {
+    "2709": [
+     "sem",
+     "sem FCU e bomba|483 e 485 abertas"
+    ],
+    "2720": [
+     "com",
+     "segue com as peças|do 2709"
+    ],
+    "2721": [
+     "teste",
+     "FCU e bomba do 2720|em teste"
+    ]
+   },
+   "seta": [
+    "2720",
+    "2721",
+    "FCU e bomba antigas, limpas"
+   ]
+  },
+  {
+   "data": "28/12",
+   "legenda": [
+    "chegam FCU B10557 e bomba",
+    "0465 da VEE ONE para o 2709"
+   ],
+   "estado": {
+    "2709": [
+     "aguarda",
+     "peças da VEE ONE na base|instalação depende do HSI"
+    ],
+    "2720": [
+     "com",
+     "segue com as peças|do 2709"
+    ],
+    "2721": [
+     "teste",
+     "em teste até 06/01/27|giro de 29/12 sem falha"
+    ]
+   },
+   "seta": [
+    "VEE ONE",
+    "2709",
+    "HUB-1179"
+   ],
+   "rodape": "avião sem peça na base|o 2709 aguarda a instalação"
+  }
+ ]
+}
