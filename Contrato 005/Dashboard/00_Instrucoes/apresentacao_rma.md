@@ -51,25 +51,26 @@ fechamento de dezembro (`gerar_slides_fechamento.py`), que o Wallace aprovou,
 também são uma imagem por lâmina. O desenho é feito no dobro do tamanho
 (5120 × 2880) e reduzido para 2560 × 1440; a saída final vai em PNG de 256
 cores (cai para menos da metade, sem diferença no texto). Dezembro/2026:
-27 lâminas, cerca de 4 MB cada arquivo, uns 30 segundos para gerar.
+32 lâminas, cerca de 4,5 MB cada arquivo, uns 45 segundos para gerar.
 
 ## Seções
 
-Ajustes do Wallace em 31/12/2026, depois da primeira versão: abrir com "RMA do
-mês" e os quadrados, ligar com o mês anterior, nada de "como ler" nem de "como
-é calculado" nos slides, pagamentos por módulo maiores e coloridos e, nos
-orçamentos, a etiqueta de com quem está cada um.
+Ajustes do Wallace em 31/12/2026, em duas rodadas depois da primeira versão:
+- abrir com "RMA do mês" e os quadrados;
+- nada de "como ler" nem "como é calculado" nos slides;
+- pagamentos por módulo maiores e coloridos, e orçamentos com a etiqueta de com quem está;
+- dia da semana em cima dos dias;
+- quem deu baixa e com qual texto da coluna U;
+- sem a lâmina da virada do mês ("informação inútil");
+- total da negativação por base com a MMAM, não 100%;
+- devoluções com o acumulado subindo;
+- OS com o TAT de 110 dias para cobrar.
 
 1. **Capa "RMA de {mês}"**: MMAM, IFD, MMAM do mês anterior, diferença em
-   pontos e aeronave-dias negativados, com a matriz de quadrados embaixo.
-   Depois, **objetivo e pauta** (a pauta numera o slide de cada seção e é
-   desenhada por último).
-2. **Do mês anterior para o mês**: as duas MMAM e uma faixa que atravessa a
-   virada (últimos dez dias do mês anterior e o mês inteiro) nos aviões com
-   dia negativado, com os dias de cada mês à direita e quem já estava
-   negativado ou com AIFP/IPLR aberta no último dia do mês anterior. Só sai
-   se o cômputo do mês anterior existir.
-3. **Tabela 1.2**: matriz aeronave × dia agrupada pela base, com os dias, a
+   pontos e aeronave-dias negativados, com a matriz de quadrados (dia e dia
+   da semana em cima). Depois, **objetivo e pauta** (a pauta numera o slide
+   de cada seção e é desenhada por último).
+2. **Tabela 1.2**: matriz aeronave × dia agrupada pela base, com os dias, a
    semana, "negativados no dia" e "montadas no dia (%)". À direita, MMAM, P,
    PMAX e IFD:
    - da planilha oficial do mês no Drive, na ordem RMA finalizada (a que não
@@ -79,36 +80,65 @@ orçamentos, a etiqueta de com quem está cada um.
      cômputo, `_oficial_completa`). Senão saem os números do cômputo e uma
      linha diz que a planilha está em preenchimento. Dezembro/2026: a Pré RMA
      tinha PMAX 120 e dava 84,17%, número que o Wallace achou errado;
-   - a mesma regra vale para a MMAM da capa e do mês anterior (novembro/2026:
+   - a mesma regra vale para a MMAM da capa e a do mês anterior (novembro/2026:
      RMA finalizada, 85,12%). IFD em branco na finalizada sai pela faixa da MMAM.
-4. **Negativação por base e por avião**: resumo por base (dias, pontos da
-   MMAM, emergências que negativaram e "MMAM sem esses dias", com quanto
-   faltou para IFD 1,00) e um slide por avião negativado, em blocos por base
-   (a base que mais pesou primeiro): ficha, tabela com emergência, PN, item,
-   categoria, tipo, quantidade, DT_EMG, INFO EMG, prazo, DPE da VEE ONE,
-   estoque, período negativado, dias, pontos da MMAM e atendimento, e a nota
-   do avião (JSON do mês). Se a tabela não cabe, vai para a lâmina seguinte.
-5. **Trocas de peça entre aviões**: momentos da troca (se houver o JSON) e as
+3. **Negativação por base e por avião**:
+   - resumo: base, avião, dias negativados, emergências que negativaram e
+     pontos perdidos, com total por base e "Todas as bases"; à direita, em
+     números grandes, a MMAM do mês, os pontos perdidos, o IFD, quanto faltou
+     para IFD 1,00 e a MMAM sem os aviões que mais pesaram;
+   - um slide por avião negativado, em blocos por base: ficha (número e dia
+     da semana em cima de cada dia), tabela com emergência, PN, item,
+     categoria, tipo, quantidade, DT_EMG, INFO EMG, prazo, DPE da VEE ONE,
+     estoque, período negativado, dias, pontos da MMAM e atendimento, e embaixo
+     de cada emergência atendida, em itálico, **o comentário da coluna U que
+     registra a baixa**, com quem escreveu (Wallace, Ramon ou Godoy e a data):
+     recibo, DANFE, NF ou TR assinado, "atendida via", data de atendimento
+     lançada ou corrigida, cancelamento (`_texto_baixa`);
+   - se a tabela não cabe embaixo da ficha, vai para a lâmina seguinte.
+4. **Trocas de peça entre aviões**: momentos da troca (se houver o JSON) e as
    trocas lidas da coluna U, 7 por lâmina.
-6. **Pagamentos por módulo**: faixa do contrato e uma coluna por módulo
-   (cores próprias: I azul, II roxo, III ciano) com o faturado, a barra por
-   situação (pago em verde-petróleo, liquidado em verde, aguardando
-   liquidação em âmbar) e o saldo do módulo, com a mesma conta da aba
-   Pagamentos (`pagamentos.py::_saldo_por_modulo`); se os orçamentos pedidos
-   passam o saldo, a frase sai em vinho. Depois, as NFs mensais do Módulo I.
-   Em seguida **empréstimos do mês**, **devoluções** (consumível ×
-   reparável, com a tabela por destino), **reparáveis**, **atrasos** (mesma
-   regra da aba Atrasos) e **entregas do mês**.
-7. **Orçamentos dos Módulos II e III**: os em andamento com a coluna "Está
-   com" (quadrado colorido e texto: vinho para a Fiscalização, âmbar para a
-   VEE ONE, azul para outros setores, cinza para "a confirmar"), na ordem
-   Fiscalização, outros setores, VEE ONE, a confirmar; e os faturados.
-   - A etiqueta sai da frase "Aguardando ..." da coluna Observação
+5. **Pagamentos por módulo**:
+   - faixa do contrato e uma coluna por módulo, com cores próprias (I azul,
+     II roxo, III ciano);
+   - em cada coluna, o faturado, a barra por situação (pago em verde-petróleo,
+     liquidado em verde, aguardando liquidação em âmbar) e o saldo do módulo,
+     com a mesma conta da aba Pagamentos (`pagamentos.py::_saldo_por_modulo`);
+   - se os orçamentos pedidos passam o saldo, a frase sai em vinho;
+   - depois, as NFs mensais do Módulo I.
+6. **Empréstimos e devoluções**:
+   - empréstimos do mês;
+   - devoluções em gráfico mês a mês, consumíveis e reparáveis: retirado e
+     devolvido em colunas e, no eixo da direita, a linha do que segue em
+     aberto, acumulada pelo mês da retirada (só sobe);
+   - a tabela por destino na lâmina seguinte;
+   - data de pedido de envio ou de devolução depois do mês (erro de
+     digitação na planilha, ex.: ordens 480 e 481 com 18/12/2027 e
+     18/12/2028) conta no último mês do gráfico.
+7. **Reparáveis e TAT de 110 dias**:
+   - faixa: OS em aberto, com a VEE ONE, nas terceirizadas, com a empresa e
+     acima de 110 dias, média de dias e há mais de um ano;
+   - barras empilhadas por local com as faixas de tempo (até 110, 111 a 180,
+     181 a 365, mais de um ano), e onde estão todas as OS;
+   - **a lista para cobrar**: OS com a VEE ONE ou com as terceirizadas com
+     TAT SILOMS acima de 110 dias, da mais antiga para a mais nova, com dias
+     em aberto e dias além dos 110 (regra de `reparaveis.md`: o prazo só conta
+     para quem está com a empresa).
+8. **Atrasos** (mesma regra da aba Atrasos) e **entregas do mês**, com a
+   coluna "Baixa (coluna U)": documento e quem registrou
+   (`_baixa_curta`, ex.: "recibo 1129/FAB/26 · Godoy 17/12/26").
+9. **Orçamentos dos Módulos II e III**:
+   - os em andamento, com a coluna "Está com": quadrado colorido e texto,
+     vinho para a Fiscalização, âmbar para a VEE ONE, azul para outros
+     setores, cinza para "a confirmar";
+   - a ordem é Fiscalização, outros setores, VEE ONE, a confirmar; depois
+     vêm os faturados;
+   - a etiqueta sai da frase "Aguardando ..." da coluna Observação
      (`_esta_com`): "decisão do Fiscal" ou "em rascunho" é Fiscalização,
      "despacho do Maj X" é o Maj X, "Ten Ariane"/"CDCP" é o CDCP, "aguardando
      orçamento e pesquisa" é VEE ONE e TPLJ, "aguardando itens/ciência/
-     entrega" é a VEE ONE.
-   - O que a regra não acerta vai em
+     entrega" é a VEE ONE;
+   - o que a regra não acerta vai em
      `04_Relatorios/apresentacao_rma/orcamentos_esta_com.json`, por número
      do orçamento: `{"06/26": "VEE ONE"}`.
 

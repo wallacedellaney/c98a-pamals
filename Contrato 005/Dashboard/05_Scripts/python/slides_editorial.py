@@ -52,6 +52,7 @@ AMBAR = (0xB9, 0x6A, 0x0B)
 AMBAR_L = (0xF3, 0xDC, 0xB5)
 TEAL_M = (0x3D, 0x86, 0x7E)
 ROXO = (0x6B, 0x4C, 0x9A)
+VINHO_ESC = (0x5A, 0x0F, 0x0F)
 CIANO = (0x1F, 0x7A, 0x8C)
 
 _ARQUIVOS = {
@@ -567,8 +568,9 @@ class Tabela:
         self.lh = (asc + desc) * 1.08
         n = len(self.colunas)
         natural, minimo = [], []
+        linhas_dados = [l for l in self.linhas if "nota" not in l]
         for j, col in enumerate(self.colunas):
-            textos = [(self._cel(l["celulas"][j]), l.get("total")) for l in self.linhas]
+            textos = [(self._cel(l["celulas"][j]), l.get("total")) for l in linhas_dados]
             larg_cel = [largura(t, self._fontes(e, tot)) + (self.marca if isinstance(e, dict) and e.get("marca") else 0)
                         for (t, e), tot in textos] or [0]
             palavras = [largura(p, self._fontes(e, tot)) for (t, e), tot in textos for p in t.split()] or [0]
@@ -609,7 +611,15 @@ class Tabela:
             self.cab.append(quebrar(col["t"], self.f_h, self.larguras[j] - 2 * self.pad_x))
         self.alt_cab = max(len(c) for c in self.cab) * self.lh + 2 * self.pad_vh
         self.celulas, self.alturas = [], []
+        self.f_nota = fpt(max(tam - 0.6, 6), "serif", 400, True)
+        recuo = self.larguras[0] if self.larguras else 0
         for l in self.linhas:
+            if "nota" in l:
+                partes = quebrar(l["nota"], self.f_nota, sum(self.larguras) - recuo - self.pad_x)
+                self.celulas.append(partes)
+                asc_n, desc_n = self.f_nota.getmetrics()
+                self.alturas.append(len(partes) * (asc_n + desc_n) * 1.1 + 1.2 * self.pad_v)
+                continue
             linha_cel = []
             for j, col in enumerate(self.colunas):
                 t, e = self._cel(l["celulas"][j])
@@ -636,7 +646,12 @@ class Tabela:
         paginas, atual, usado = [], [], self.alt_cab
         limite = alt_primeira
         for i, a in enumerate(self.alturas):
-            if atual and usado + a > limite:
+            if "nota" in self.linhas[i]:
+                atual.append(i)
+                usado += a
+                continue
+            prox = self.alturas[i + 1] if i + 1 < len(self.linhas) and "nota" in self.linhas[i + 1] else 0
+            if atual and usado + a + prox > limite:
                 paginas.append(atual)
                 atual, usado, limite = [], self.alt_cab, alt_seguintes
             atual.append(i)
@@ -675,6 +690,16 @@ class Tabela:
         slide.fio(x, yy, x + larg, (0x33, 0x41, 0x55), 0.8)
         for n, i in enumerate(idx):
             l = self.linhas[i]
+            if "nota" in l:
+                asc_n, desc_n = self.f_nota.getmetrics()
+                lh_n = (asc_n + desc_n) * 1.1
+                for k, p in enumerate(self.celulas[i]):
+                    d.text((x + self.larguras[0] + self.pad_x, yy + k * lh_n + asc_n), p, font=self.f_nota,
+                           fill=l.get("cor", MUTED), anchor="ls")
+                yy += self.alturas[i]
+                if n < len(idx) - 1 and not self.linhas[idx[n + 1]].get("total"):
+                    slide.fio(x, yy, x + larg, FIO_FINO, 0.5)
+                continue
             if l.get("total"):
                 slide.fio(x, yy, x + larg, INK, 0.8)
             xc = x
@@ -688,7 +713,8 @@ class Tabela:
                 escrever(xc, yy + self.pad_v, self.larguras[j], partes, col.get("al", "l"), f, cor, marca)
                 xc += self.larguras[j]
             yy += self.alturas[i]
-            if n < len(idx) - 1 and not self.linhas[idx[n + 1]].get("total"):
+            proxima = self.linhas[idx[n + 1]] if n < len(idx) - 1 else None
+            if proxima is not None and not proxima.get("total") and "nota" not in proxima:
                 slide.fio(x, yy, x + larg, FIO_FINO, 0.5)
         slide.fio(x, yy, x + larg, INK, 1.4)
         yy += 2
@@ -770,6 +796,84 @@ def barra_partes(slide, x, y, largura_px, partes, alt_mm=5.5, tam_pt=9.4, format
     yf = yy + n_lin * passo - 1.4 * MM
     slide.conferir(yf, "gráfico")
     return yf
+
+
+def barras_empilhadas(slide, x, y, largura_px, itens, tam_pt=9.4, alt_barra_mm=3.6, gap_mm=2.2, larg_rotulo_px=None):
+    """Barras horizontais empilhadas. itens: [(rotulo, [(valor, cor), ...])]; o
+    total vai na ponta. Devolve o y final."""
+    d = slide.d
+    f = fpt(tam_pt, "sans")
+    fv = fpt(tam_pt, "sans", 600)
+    asc, desc = f.getmetrics()
+    totais = [sum(v for v, _ in partes) for _, partes in itens]
+    larg_rot = larg_rotulo_px or (max([largura(r, f) for r, _ in itens] or [0]) + 3 * MM)
+    larg_val = max([largura(f"{t:,.0f}", fv) for t in totais] or [0]) + 2 * MM
+    area = max(largura_px - larg_rot - larg_val, 10 * MM)
+    vmax = max(totais or [1]) or 1
+    hb = alt_barra_mm * MM
+    for (rot, partes), tot in zip(itens, totais):
+        yc = y + hb / 2
+        d.text((x + larg_rot - 3 * MM, yc + (asc - desc) / 2), cortar(rot, f, larg_rot - 3 * MM)[0], font=f, fill=INK,
+               anchor="rs")
+        xx = x + larg_rot
+        for v, cor in partes:
+            w = area * v / vmax
+            if w > 0:
+                d.rectangle([xx, y, xx + w, y + hb], fill=cor)
+            xx += w
+        d.text((xx + 1.5 * MM, yc + (asc - desc) / 2), f"{tot:,.0f}".replace(",", "."), font=fv, fill=INK, anchor="ls")
+        y += hb + gap_mm * MM
+    slide.conferir(y, "gráfico")
+    return y
+
+
+def grafico_fluxo(slide, x, y, largura_px, altura_px, meses, saida, volta, acumulado, cor_saida=INK, cor_volta=TEAL,
+                  cor_acum=VINHO, rot_acum="em aberto (acumulado)", tam_pt=8.6):
+    """Colunas por mês (saiu × voltou) e a linha do que segue em aberto, subindo,
+    no eixo da direita. Sem moldura; grade horizontal leve."""
+    d = slide.d
+    f = fpt(tam_pt, "sans")
+    fb = fpt(tam_pt, "sans", 600)
+    asc, desc = f.getmetrics()
+    margem_esq, margem_dir = 10 * MM, 14 * MM
+    base_y = y + altura_px - (asc + desc) * 1.6
+    topo_y = y + 4 * MM
+    x0, x1 = x + margem_esq, x + largura_px - margem_dir
+    n = max(len(meses), 1)
+    passo = (x1 - x0) / n
+    vmax = max(list(saida) + list(volta) + [1])
+    amax = max(list(acumulado) + [1])
+
+    def esc(v, m):
+        return base_y - (base_y - topo_y) * v / m
+
+    for k in range(0, 5):
+        yy = base_y - (base_y - topo_y) * k / 4
+        d.line([(x0, yy), (x1, yy)], fill=GRID if k else INK, width=max(1, round(0.12 * MM)))
+        d.text((x0 - 1.5 * MM, yy + (asc - desc) / 2), f"{vmax * k / 4:,.0f}".replace(",", "."), font=f, fill=MUTED, anchor="rs")
+        d.text((x1 + 1.5 * MM, yy + (asc - desc) / 2), f"{amax * k / 4:,.0f}".replace(",", "."), font=f, fill=cor_acum, anchor="ls")
+    lb = passo * 0.34
+    pontos = []
+    for i, mes in enumerate(meses):
+        cx = x0 + passo * (i + 0.5)
+        if saida[i]:
+            d.rectangle([cx - lb - 0.3 * MM, esc(saida[i], vmax), cx - 0.3 * MM, base_y], fill=cor_saida)
+        if volta[i]:
+            d.rectangle([cx + 0.3 * MM, esc(volta[i], vmax), cx + lb + 0.3 * MM, base_y], fill=cor_volta)
+        passo_rot = max(1, -(-n // 10))
+        if i % passo_rot == 0 or i == n - 1:
+            d.text((cx, base_y + asc + 1 * MM), mes, font=f, fill=MUTED, anchor="ms")
+        pontos.append((cx, esc(acumulado[i], amax)))
+    if len(pontos) > 1:
+        d.line(pontos, fill=cor_acum, width=max(2, round(0.55 * MM)), joint="curve")
+    r = 0.9 * MM
+    for px_, py_ in pontos:
+        d.ellipse([px_ - r, py_ - r, px_ + r, py_ + r], fill=cor_acum)
+    if pontos:
+        ult = f"{acumulado[-1]:,.0f}".replace(",", ".")
+        d.text((pontos[-1][0], pontos[-1][1] - 2.2 * MM), ult, font=fpt(tam_pt + 4, "sans", 700), fill=cor_acum, anchor="rs")
+    slide.conferir(y + altura_px, "gráfico")
+    return y + altura_px
 
 
 # ---------------------------------------------------------------------- montagem dos arquivos

@@ -16,17 +16,15 @@ do sistema: o site roda no Streamlit Cloud com o que está no requirements.txt.
 Seções:
 1. Capa "RMA do mês" com a MMAM, o IFD, a comparação com o mês anterior e os
    quadrados (matriz aeronave × dia); objetivo e pauta.
-2. Do mês anterior para o mês: as duas MMAM e a virada do mês (últimos dez
-   dias do mês anterior e o mês) nos aviões com dia negativado.
-3. Tabela 1.2 agrupada por base. MMAM, P, PMAX e IFD da planilha oficial do
+2. Tabela 1.2 agrupada por base. MMAM, P, PMAX e IFD da planilha oficial do
    Drive (RMA finalizada, RMA em andamento ou Pré RMA, nessa ordem) quando
    ela já cobre o mês; senão, os números do cômputo do site.
-4. Negativação por base (pontos da MMAM) e um slide por avião negativado, em
+3. Negativação por base (pontos da MMAM) e um slide por avião negativado, em
    blocos por base (ficha e tabela de cada emergência).
-5. Trocas de peça entre aviões (coluna U) e os momentos da troca (JSON do mês).
-6. Pagamentos por módulo (visual) e as NFs do Módulo I; empréstimos e
+4. Trocas de peça entre aviões (coluna U) e os momentos da troca (JSON do mês).
+5. Pagamentos por módulo (visual) e as NFs do Módulo I; empréstimos e
    devoluções; reparáveis; atrasos e entregas do mês.
-7. Orçamentos dos Módulos II e III, com a etiqueta de com quem está cada um.
+6. Orçamentos dos Módulos II e III, com a etiqueta de com quem está cada um.
 
 Sem explicação de leitura nem de cálculo nos slides (Wallace, 31/12/2026:
 "é uma apresentação de slide ... não quero como ler, como é calculado").
@@ -352,70 +350,14 @@ def _capa(mt, c, c_ant, ind, ind_ant, nome_mes, nome_ant):
     s.legenda([("neg", "negativado"), ("naoconta", "AIFP ou IPLR aberta, não contou"), ("mont", "montado")])
     disponivel = s.resta() - 1 * MM
     larg = s.larg
-    row = (disponivel / (larg / 1000) - cr.altura_matriz_vb(0, todos_os_dias=False, pct_dia=False)) / max(len(P), 1)
+    row = (disponivel / (larg / 1000) - cr.altura_matriz_vb(0, todos_os_dias=True, pct_dia=False)) / max(len(P), 1)
     if row < 11:
         row = 11.0
-        larg = disponivel / ((cr.altura_matriz_vb(len(P), todos_os_dias=False, pct_dia=False, row=row)) / 1000)
+        larg = disponivel / ((cr.altura_matriz_vb(len(P), todos_os_dias=True, pct_dia=False, row=row)) / 1000)
     row = min(row, 15.0)
-    alt = cr.painel_matriz(s, s.x0, s.y, larg, c["ctx"], todos_os_dias=False, row=row)
+    alt = cr.painel_matriz(s, s.x0, s.y, larg, c["ctx"], todos_os_dias=True, row=row)
     s.conferir(s.y + alt, "capa")
     mt.fechar(s, "capa")
-
-
-def _gancho(mt, c, c_ant, ind, ind_ant, nome_mes, nome_ant):
-    """Ligação com o mês anterior: as duas MMAM e a virada do mês nos aviões que
-    tiveram dia negativado (pedido do Wallace, 31/12/2026: "o gancho do mês
-    passado ... mostrando de onde estava vindo o problema")."""
-    if c_ant is None:
-        return
-    mes_at, mes_ant = nome_mes.split("/")[0], nome_ant.split("/")[0]
-    mmam, fonte = _mmam_do_mes(ind, c)
-    mmam_ant, fonte_ant = _mmam_do_mes(ind_ant, c_ant)
-    dif = mmam - mmam_ant
-    datas = [date(c_ant["ano"], c_ant["mes"], d) for d in range(max(c_ant["dias"] - 9, 1), c_ant["dias"] + 1)]
-    datas += [date(c["ano"], c["mes"], d) for d in range(1, c["dias"] + 1)]
-    janela_ant = {d.day for d in datas if d.month == c_ant["mes"]}
-    candidatos = [a for a in c["P"] if c["NEG"][a] or (a in c_ant["P"] and c_ant["NEG"][a] & janela_ant)]
-    estados = {}
-    for a in candidatos:
-        est = cr.estado_dias(c, a)
-        if a in c_ant["P"]:
-            est.update(cr.estado_dias(c_ant, a))
-        estados[a] = est
-    base = c["base"]
-    ordem = sorted(candidatos, key=lambda a: (base[a], a))
-    linhas = [(base[a], a, estados[a], (len(c_ant["NEG"].get(a, ())), len(c["NEG"][a]))) for a in ordem]
-    ultimo_ant = date(c_ant["ano"], c_ant["mes"], c_ant["dias"])
-    neg_fim = [a for a in ordem if estados[a].get(ultimo_ant) == "neg"]
-    aberta_fim = [a for a in ordem if estados[a].get(ultimo_ant) == "aberta"]
-
-    s = mt.novo()
-    s.h2(f"De {mes_ant} para {mes_at}: a MMAM {'subiu' if dif >= 0 else 'caiu'} {br(abs(dif))} pontos, "
-         f"de {br(mmam_ant)}% para {br(mmam)}%")
-    s.sub(f"Últimos dez dias de {mes_ant} e {nome_mes}, aviões com dia negativado no período.")
-    s.faixa([(f"{br(mmam_ant)}%", f"{mes_ant}\n{fonte_ant}"), (f"{br(mmam)}%", f"{mes_at}\n{fonte}"),
-             (str(len(neg_fim)), f"{plural(len(neg_fim), 'avião negativado', 'aviões negativados')}\nem {ultimo_ant:%d/%m}"),
-             (str(len(aberta_fim)), f"com AIFP ou IPLR aberta\nem {ultimo_ant:%d/%m}, sem contar")], tam_num=21)
-    s.legenda([("neg", "negativado"), ("naoconta", "AIFP ou IPLR aberta, não contou"), ("mont", "montado")])
-    frase = ""
-    if neg_fim or aberta_fim:
-        partes = []
-        if neg_fim:
-            partes.append(f"{plural(len(neg_fim), 'negativado', 'negativados')}: {lista_e('FAB ' + a for a in neg_fim)}")
-        if aberta_fim:
-            partes.append(f"com AIFP ou IPLR aberta, sem contar: {lista_e('FAB ' + a for a in aberta_fim)}")
-        frase = f"Em {ultimo_ant:%d/%m}, " + "; ".join(partes) + "."
-    alt_frase = s.medir_paragrafo(frase, 10.5) + 3 * MM if frase else 0
-    disponivel = s.resta() - alt_frase
-    larg = s.larg
-    row = (disponivel / (larg / 1000) - 70) / max(len(linhas), 1)
-    row = max(11.0, min(row, 21.0))
-    alt = cr.painel_dois_meses(s, s.x0, s.y, larg, linhas, datas, (mes_ant, mes_at), row=row)
-    s.conferir(s.y + alt, "virada do mês")
-    s.y += alt + 2 * MM
-    if frase:
-        s.paragrafo(frase, 10.5)
-    mt.fechar(s, "virada do mês")
 
 
 def _objetivo_pauta(mt, nome_mes, mes_minusculo):
@@ -501,11 +443,26 @@ def _tabela_12(mt, c, ind, motivo_ind, nome_mes, hoje):
     mt.fechar(s, "tabela 1.2")
 
 
+def _coluna_numeros(s, x, larg, valores, tam=19):
+    """Números grandes empilhados entre fios (como a coluna da Tabela 1.2)."""
+    fn = fpt(tam, "sans", 700)
+    fr = fpt(8.8, "sans")
+    for i, (numero, rot, cor) in enumerate(valores):
+        s.fio(x, s.y, x + larg, INK if i == 0 else CINZA, 0.8)
+        asc, desc = fn.getmetrics()
+        s.d.text((x, s.y + 1.5 * MM + asc), numero, font=fn, fill=cor, anchor="ls")
+        s.d.text((x, s.y + 1.5 * MM + asc + desc + 3.6 * MM), rot, font=fr, fill=MUTED, anchor="ls")
+        s.y += 1.5 * MM + asc + desc + 6.4 * MM
+    s.fio(x, s.y, x + larg, INK, 0.8)
+    s.conferir(s.y, "números")
+
+
 def _resumo_bases(mt, c, nome_mes):
     P, NEG, base, pp = c["P"], c["NEG"], c["base"], c["pp_aviao"]
     negs = [a for a in P if NEG[a]]
     bases_neg = sorted({base[a] for a in negs}, key=lambda b: (-c["pp_base"][b], b))
     perdido = 100 - c["mmam_calc"]
+    mes = nome_mes.split("/")[0]
     s = mt.novo()
     if negs:
         b0 = bases_neg[0]
@@ -513,45 +470,99 @@ def _resumo_bases(mt, c, nome_mes):
     else:
         s.h2("Negativação por base: nenhum avião negativou")
     s.sub(f"Dias negativados e pontos da MMAM de {nome_mes}, por base e por avião.")
-    (xe, le), (xd, ld) = _duas_colunas(s, 0.6)
+    (xe, le), (xd, ld) = _duas_colunas(s, 0.62, 12)
     y0 = s.y
     linhas = []
+    n_emg_total = 0
     for b in bases_neg:
         avs = sorted([a for a in negs if base[a] == b], key=lambda a: (-len(NEG[a]), a))
+        n_emg_base = 0
         for i, a in enumerate(avs):
             n_emg = sum(1 for (num, mat), n in c["dias_emerg"].items() if mat == a and n > 0)
-            linhas.append([b if i == 0 else "", f"FAB {a}", str(len(NEG[a])), (br(pp[a]), "neg"), str(n_emg),
-                           f"{br(c['mmam_calc'] + pp[a])}%"])
-        linhas.append({"celulas": [f"Total {b}", "", str(sum(len(NEG[a]) for a in avs)), (br(c["pp_base"][b]), "neg"), "",
-                                   f"{br(c['mmam_calc'] + c['pp_base'][b])}%"], "total": True})
-    linhas.append({"celulas": ["Todas as bases", f"{len(negs)} aviões", str(sum(len(NEG[a]) for a in negs)),
-                               (br(perdido), "neg"), "", "100,00%"], "total": True})
-    cols = [dict(t="Base"), dict(t="Avião"), dict(t="Dias negativados", al="r"), dict(t="Pontos da MMAM", al="r"),
-            dict(t="Emergências que negativaram", al="r"), dict(t="MMAM sem esses dias", al="r")]
-    tab = Tabela(cols, linhas, le, 9.4)
+            n_emg_base += n_emg
+            linhas.append([b if i == 0 else "", f"FAB {a}", str(len(NEG[a])), str(n_emg), (br(pp[a]), "neg")])
+        n_emg_total += n_emg_base
+        linhas.append({"celulas": [f"Total {b}", "", str(sum(len(NEG[a]) for a in avs)), str(n_emg_base),
+                                   (br(c["pp_base"][b]), "neg")], "total": True})
+    linhas.append({"celulas": ["Todas as bases", f"{len(negs)} {plural(len(negs), 'avião', 'aviões')}",
+                               str(sum(len(NEG[a]) for a in negs)), str(n_emg_total), (br(perdido), "neg")], "total": True})
+    cols = [dict(t="Base"), dict(t="Avião"), dict(t="Dias negativados", al="r"), dict(t="Emergências que negativaram", al="r"),
+            dict(t="Pontos perdidos na MMAM", al="r")]
+    tab = Tabela(cols, linhas, le, 9.6)
     tab.desenhar(s, xe, y0, onde="resumo por base")
     y_esq = y0 + tab.altura()
     s.y = y0
-    s.h2("Quanto pesou", x=xd, largura_px=ld)
-    meta = 95.0
-    faltou = meta - c["mmam_calc"]
-    if c["mmam_calc"] < meta:
-        s.paragrafo(f"MMAM de **{br(c['mmam_calc'])}%**, IFD {ifd(c['mmam_calc'])}. Para IFD 1,00 (95%) faltaram "
-                    f"{br(faltou)} pontos.", 11.5, x=xd, largura_px=ld)
+    valores = [(f"{br(c['mmam_calc'])}%", f"MMAM de {mes}", INK), (f"{br(perdido)}", "pontos perdidos, todas as bases", VINHO),
+               (ifd(c["mmam_calc"]), "IFD", INK)]
+    if c["mmam_calc"] < 95:
+        valores.append((br(95 - c["mmam_calc"]), "pontos que faltaram para IFD 1,00 (95%)", INK))
         soma, usados = 0.0, []
         for a in sorted(negs, key=lambda a: -pp[a]):
-            if soma >= faltou:
+            if soma >= 95 - c["mmam_calc"]:
                 break
             soma += pp[a]
             usados.append(a)
-        if usados and soma >= faltou:
-            s.paragrafo(f"Sem os dias negativados {plural(len(usados), 'do', 'dos')} "
-                        f"{lista_e('FAB ' + a for a in usados)}, a MMAM seria {br(c['mmam_calc'] + soma)}%.",
-                        11.5, x=xd, largura_px=ld)
-    else:
-        s.paragrafo(f"MMAM de **{br(c['mmam_calc'])}%**, IFD {ifd(c['mmam_calc'])}.", 11.5, x=xd, largura_px=ld)
+        if usados and soma >= 95 - c["mmam_calc"]:
+            valores.append((f"{br(c['mmam_calc'] + soma)}%", "MMAM sem os dias negativados " + plural(len(usados), "do ", "dos ")
+                            + lista_e("FAB " + a for a in usados), TEAL))
+    _coluna_numeros(s, xd, ld, valores)
     s.y = max(s.y, y_esq)
     mt.fechar(s, "negativação por base")
+
+
+ASSINATURA = r"(?:Wallace|Ramon|Godoy)\s+\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?"
+
+
+def _trechos_assinados(obs):
+    """Coluna U em trechos que terminam na assinatura (Wallace, Ramon, Godoy + data)."""
+    txt = re.sub(r"\s+", " ", str(obs or "")).strip()
+    trechos, ini = [], 0
+    for m in re.finditer(ASSINATURA + r"\.?", txt):
+        trechos.append(txt[ini:m.end()].strip())
+        ini = m.end()
+    resto = txt[ini:].strip()
+    if resto:
+        trechos.append(resto)
+    return trechos
+
+
+def _texto_baixa(obs):
+    """O comentário da coluna U que registra a baixa (recibo, DANFE, NF ou TR
+    assinado, "atendida via", data de atendimento ou cancelamento), com quem
+    escreveu. Pedido do Wallace (31/12/2026): "quem que cancelou? Baixa devido a
+    recibo tal ... puxando o textozinho que o Ramon, o Godoy ou eu escreve"."""
+    melhor, nota_max = "", 0
+    for t in _trechos_assinados(obs):
+        tl = t.lower()
+        if re.search(r"assinad[oa]s? (no recebimento|em \d|pel)|atendid[ao] (pel[oa]|via|com estoque)|"
+                     r"data de atendimento (lançada|corrigida)|localizad[oa] no drive|cancelad[oa] (pel|em)|cancelamento|"
+                     r"não é mais necess|baixa (em|no|dada)", tl):
+            nota = 3
+            if re.search(r"\benviar\b|\bconfirmar\b|aguardando", tl):
+                nota = 2
+        elif re.search(r"recibo|danfe|nf-?e? ?\d|\btr \d|baixa", tl):
+            nota = 2 if not re.search(r"\benviar\b|aguardando", tl) else 1
+        else:
+            nota = 0
+        if nota and nota >= nota_max:
+            melhor, nota_max = t, nota
+    if len(melhor) > 330:
+        assinatura = re.search(ASSINATURA + r"\.?$", melhor)
+        corpo = melhor[: 330 - (len(assinatura.group(0)) + 2 if assinatura else 0)].rsplit(" ", 1)[0] + "…"
+        melhor = corpo + (" " + assinatura.group(0) if assinatura else "")
+    return melhor
+
+
+def _baixa_curta(obs):
+    """Documento da baixa e quem registrou, para tabela estreita: "recibo 1129/FAB/26 · Godoy 17/12/26"."""
+    t = _texto_baixa(obs)
+    if not t:
+        return ""
+    doc = re.search(r"(recibo\s+(?:HUB-)?\d+/FAB/\d+|DANFE\s+NF-?e\s*\d+|NF-?e?\s*\d{3,5}|TR\s+\d+|atendida via [^.;,]+|cancelad[ao]|cancelamento)",
+                    t, re.I)
+    quem = re.search(ASSINATURA, t)
+    partes = [doc.group(1)[:40] if doc else "", quem.group(0) if quem else ""]
+    return " · ".join(p for p in partes if p)
 
 
 def _linhas_detalhe(c, a):
@@ -580,6 +591,9 @@ def _linhas_detalhe(c, a):
             str(x.estoque), (f"{p0:%d/%m} a {p1:%d/%m}", "neg"), (str(c["dias_emerg"].get(chave, 0)), "neg"),
             (br(c["pp_emerg"].get(chave, 0)), "neg"), f_data(x.data_cancelamento) or "aberta",
         ])
+        baixa = _texto_baixa(e.obs_coordenadoria_fiscal) if e is not None and pd.notna(x.data_cancelamento) else ""
+        if baixa:
+            linhas.append({"nota": baixa, "cor": INK})
     return linhas
 
 
@@ -847,36 +861,71 @@ def _emprestimos(mt, do_mes, todos, nome_mes, hoje):
                      f"Planilha Devoluções, pedidos de envio de {nome_mes}.", tab, antes=antes,
                      titulo_cont=f"Empréstimos de {nome_mes}")
 
-    # devoluções: consumível × reparável, base inteira
+
+def _serie_mensal(datas, pesos, meses):
+    base = pd.DataFrame({"mes": datas.dt.to_period("M"), "q": pesos}).dropna(subset=["mes"])
+    soma = base.groupby("mes")["q"].sum()
+    return [float(soma.get(m, 0)) for m in meses]
+
+
+def _devolucoes(mt, todos, nome_mes, hoje):
+    """Devoluções mês a mês, com o que segue em aberto subindo (pedido do Wallace,
+    31/12/2026: "os gráficos subindo, o total, para dar foco que eles não estão
+    entregando nada"). Consumível dá baixa só com OK; reparável conta o computado."""
+    hoje_ts = pd.Timestamp(hoje)
+    fim = hoje_ts.to_period("M")
+    todos = todos.copy()
+    # data de pedido de envio depois do mês (erro de digitação na planilha, ex.: 18/12/2027) conta no último mês
+    limite = fim.end_time.normalize()
+    for col in ("pedido_envio_dt", "data_devolucao_dt"):
+        todos.loc[todos[col] > limite, col] = limite
     cat = todos["categoria"].astype(str).str.strip().str.upper()
     cons, rep = todos[cat == "C"].copy(), todos[cat.isin(["R", "T"])].copy()
-    hoje_ts = pd.Timestamp(hoje)
-    c_total = cons["quantidade_efetiva"].sum()
-    c_ok = cons.loc[cons["status"] == "OK", "quantidade_efetiva"].sum()
+    inicio = todos["pedido_envio_dt"].dropna().min().to_period("M")
+    meses = list(pd.period_range(inicio, fim, freq="M"))
+    rot = [f"{MESES[m.month - 1][:3]}/{str(m.year)[2:]}" for m in meses]
+
+    def fluxo(df, mascara_volta):
+        """Retirado e devolvido em cada mês; a linha soma, mês a mês da retirada, o
+        que daquele mês ainda não voltou (só sobe: é o que segue em aberto)."""
+        saida = _serie_mensal(df["pedido_envio_dt"], df["quantidade_efetiva"], meses)
+        volta = _serie_mensal(df.loc[mascara_volta, "data_devolucao_dt"], df.loc[mascara_volta, "quantidade_efetiva"], meses)
+        aberto = _serie_mensal(df.loc[~mascara_volta, "pedido_envio_dt"], df.loc[~mascara_volta, "quantidade_efetiva"], meses)
+        acum, total = [], 0.0
+        for v in aberto:
+            total += v
+            acum.append(total)
+        return saida, volta, acum
+
+    ok_c = cons["status"] == "OK"
+    ok_r = rep["status"].isin(["Reparável – computado", "OK"])
+    c_s, c_v, c_a = fluxo(cons, ok_c)
+    r_s, r_v, r_a = fluxo(rep, ok_r)
+    c_total, c_ok = cons["quantidade_efetiva"].sum(), cons.loc[ok_c, "quantidade_efetiva"].sum()
+    r_total, r_comp = rep["quantidade_efetiva"].sum(), rep.loc[ok_r, "quantidade_efetiva"].sum()
     c_aberto = cons[cons["status"] != "OK"].copy()
     c_aberto["dias"] = (hoje_ts - c_aberto["pedido_envio_dt"]).dt.days
     c_180 = c_aberto.loc[c_aberto["dias"] > 180, "quantidade_efetiva"].sum()
-    r_total = rep["quantidade_efetiva"].sum()
-    r_comp = rep.loc[rep["status"].isin(["Reparável – computado", "OK"]), "quantidade_efetiva"].sum()
-    r_inf = rep.loc[rep["status"] == "Reparável – pendente", "quantidade_efetiva"].sum()
-    r_sem = r_total - r_comp - r_inf
     s = mt.novo()
-    pct = 100 * c_ok / c_total if c_total else 0
-    s.h2(f"Devoluções: {br(pct, 1)}% das unidades consumíveis retiradas voltaram com baixa")
-    s.sub("Planilha Devoluções, todos os meses, em unidades.")
-    (xe, le), (xd, ld) = _duas_colunas(s, 0.5, 14)
+    s.h2(f"Devoluções: o consumível em aberto chegou a {inteiro(c_total - c_ok)} unidades; {inteiro(c_ok)} voltaram com baixa")
+    s.sub(f"Planilha Devoluções, {rot[0]} a {rot[-1]}, em unidades por mês.")
+    s.faixa([(inteiro(c_total), "consumíveis retirados"), (inteiro(c_ok), "consumíveis devolvidos\ncom baixa (OK)"),
+             (inteiro(c_total - c_ok), "consumíveis em aberto"), (inteiro(c_180), "em aberto há mais\nde 180 dias"),
+             (inteiro(r_total), "reparáveis retirados"), (inteiro(r_total - r_comp), "reparáveis sem\ndevolução computada")],
+            gap_mm=11, tam_num=20)
+    s.legenda([(INK, "retirado no mês"), (TEAL, "devolvido no mês"), (VINHO, "segue em aberto, acumulado (eixo da direita)")])
+    (xe, le), (xd, ld) = _duas_colunas(s, 0.5, 12)
     y0 = s.y
-    s.h2("Consumíveis", x=xe, largura_px=le)
-    yb = barras(s, xe, s.y + 1 * MM, le, [("retirado", c_total, INK), ("devolvido com baixa (OK)", c_ok, TEAL),
-                                          ("em aberto", c_total - c_ok, VINHO), ("em aberto há mais de 180 dias", c_180, VINHO)],
-                tam_pt=10, alt_barra_mm=4.2, larg_rotulo_px=62 * MM)
-    s.y = y0
-    s.h2("Reparáveis", x=xd, largura_px=ld)
-    yb2 = barras(s, xd, s.y + 1 * MM, ld, [("retirado", r_total, INK), ("devolvido (computado)", r_comp, TEAL),
-                                           ("informada, sem comprovação", r_inf, MUTED), ("sem devolução", r_sem, VINHO)],
-                 tam_pt=10, alt_barra_mm=4.2, larg_rotulo_px=62 * MM)
-    s.y = max(yb, yb2) + 5 * MM
-    # em aberto por destino (base que recebeu o item)
+    alt = s.resta() - 8 * MM
+    for x, l, titulo, (sa, vo, ac) in ((xe, le, "Consumíveis", (c_s, c_v, c_a)), (xd, ld, "Reparáveis", (r_s, r_v, r_a))):
+        s.texto(x, y0, titulo, 12, "serif", 700, INK)
+        se.grafico_fluxo(s, x, y0 + 7 * MM, l, alt, rot, sa, vo, ac)
+    s.y = y0 + 7 * MM + alt
+    mt.fechar(s, "devoluções")
+    return cons, rep, c_aberto
+
+
+def _devolucoes_destino(mt, cons, rep, c_aberto):
     def por_destino(df, mascara):
         return df.loc[mascara].groupby(df["destino"].fillna("em branco").astype(str).str.strip())["quantidade_efetiva"].sum()
     c_ret = por_destino(cons, cons.index == cons.index)
@@ -885,61 +934,94 @@ def _emprestimos(mt, do_mes, todos, nome_mes, hoje):
     r_ret = por_destino(rep, rep.index == rep.index)
     r_compd = por_destino(rep, rep["status"].isin(["Reparável – computado", "OK"]))
     r_infd = por_destino(rep, rep["status"] == "Reparável – pendente")
-    destinos = (c_ret.add(r_ret, fill_value=0)).sort_values(ascending=False)
-    principais = list(destinos.index[:8])
+    destinos = c_ret.add(r_ret, fill_value=0).sort_values(ascending=False)
+    principais = list(destinos.index[:10])
     linhas = []
-    for dst in principais + (["outros"] if len(destinos) > 8 else []):
+    for dst in principais + (["outros"] if len(destinos) > 10 else []):
         sel = [x for x in destinos.index if x not in principais] if dst == "outros" else [dst]
         g = lambda serie: float(serie.reindex(sel).fillna(0).sum())  # noqa: E731
-        cab, cok = g(c_ret), g(c_okd)
-        rab, rco, rin = g(r_ret), g(r_compd), g(r_infd)
+        cab, cok, rab, rco, rin = g(c_ret), g(c_okd), g(r_ret), g(r_compd), g(r_infd)
         linhas.append([dst, inteiro(cab), inteiro(cok), (inteiro(cab - cok), "neg" if cab - cok else None), inteiro(g(c_180d)),
                        inteiro(rab), inteiro(rco), inteiro(rin), (inteiro(rab - rco - rin), "neg" if rab - rco - rin else None)])
-    linhas.append({"celulas": ["Total", inteiro(c_total), inteiro(c_ok), (inteiro(c_total - c_ok), "neg"), inteiro(c_180),
-                               inteiro(r_total), inteiro(r_comp), inteiro(r_inf), (inteiro(r_sem), "neg")], "total": True})
+    tc, tok = cons["quantidade_efetiva"].sum(), cons.loc[cons["status"] == "OK", "quantidade_efetiva"].sum()
+    tr = rep["quantidade_efetiva"].sum()
+    tco = rep.loc[rep["status"].isin(["Reparável – computado", "OK"]), "quantidade_efetiva"].sum()
+    tin = rep.loc[rep["status"] == "Reparável – pendente", "quantidade_efetiva"].sum()
+    linhas.append({"celulas": ["Total", inteiro(tc), inteiro(tok), (inteiro(tc - tok), "neg"),
+                               inteiro(c_aberto.loc[c_aberto["dias"] > 180, "quantidade_efetiva"].sum()),
+                               inteiro(tr), inteiro(tco), inteiro(tin), (inteiro(tr - tco - tin), "neg")], "total": True})
     cols = [dict(t="Destino"), dict(t="Consumíveis retirados", al="r"), dict(t="devolvidos com baixa", al="r"),
             dict(t="em aberto", al="r"), dict(t="há mais de 180 dias", al="r"), dict(t="Reparáveis retirados", al="r"),
-            dict(t="devolvidos (computado)", al="r"), dict(t="informada, sem comprovação", al="r"),
-            dict(t="sem devolução", al="r")]
-    s.texto(s.x0, s.y, "Unidades por destino", 10, "sans", 600)
-    s.y += 6 * MM
-    tab = Tabela(cols, linhas, s.larg, 8.8)
-    if tab.altura() <= s.resta():
-        tab.desenhar(s, s.x0, s.y, onde="devoluções por destino")
-        s.y += tab.altura()
-    mt.fechar(s, "devoluções")
+            dict(t="devolvidos (computado)", al="r"), dict(t="informada, sem comprovação", al="r"), dict(t="sem devolução", al="r")]
+    tab = Tabela(cols, linhas, LARG_UTIL, 10)
+    _tabela_paginada(mt, "devoluções por destino",
+                     f"Devoluções por destino: a {principais[0] if principais else '–'} tem a maior parte do que segue em aberto",
+                     "Planilha Devoluções, todos os meses, em unidades.", tab)
 
 
-def _reparaveis(mt, abertas):
+FAIXAS_TAT = [("até 110 dias", 0, 110, TEAL), ("111 a 180", 111, 180, AMBAR), ("181 a 365", 181, 365, VINHO),
+              ("mais de 1 ano", 366, 100000, se.VINHO_ESC)]
+
+
+def _reparaveis(mt, abertas, hoje):
+    """OS em aberto, com o TAT de 110 dias das que estão com a empresa ou com as
+    terceirizadas (pedido do Wallace, 31/12/2026: "dar uma melhorada nessas OS ...
+    vou cobrar o TAT, aquele 110 que está previsto"). TAT = coluna TAT SILOMS;
+    regra de reparaveis.md: o prazo só conta para quem está com a empresa."""
     total = len(abertas)
-    onde = abertas["onde_se_encontra"].fillna("sem registro").astype(str).str.strip()
-    n_emp = int(onde.isin(VALORES_ONDE_ENCONTRA_EMPRESA).sum())
-    n_ter = int(onde.isin(VALORES_ONDE_ENCONTRA_TERCEIRIZADA).sum())
-    n_fab = total - n_emp - n_ter
+    onde = abertas["onde_se_encontra"].fillna("em branco").astype(str).str.strip()
+    empresa = onde.isin(VALORES_ONDE_ENCONTRA_EMPRESA)
+    terceir = onde.isin(VALORES_ONDE_ENCONTRA_TERCEIRIZADA)
+    grupo = abertas[empresa | terceir].copy()
+    grupo["onde"] = onde[empresa | terceir]
+    grupo["tat"] = pd.to_numeric(grupo["tat_siloms"], errors="coerce")
+    vencidas = grupo[grupo["tat"] > 110].sort_values("tat", ascending=False)
+    um_ano = int((grupo["tat"] > 365).sum())
     s = mt.novo()
-    s.h2(f"Reparáveis: {total} OS em aberto, {n_emp} com a VEE ONE e {n_ter} nas terceirizadas")
-    s.sub("Controle reparáveis C-98, OS em aberto.")
-    s.faixa([(str(total), "OS em aberto"), (str(n_emp), "com a empresa\n(VEE ONE)"), (str(n_ter), "nas terceirizadas"),
-             (str(n_fab), "nas bases FAB\nou em branco")])
-    s.legenda([(VINHO, "com a empresa"), (MUTED, "terceirizada"), (INK, "base FAB ou em branco")])
-    (xe, le), (xd, ld) = _duas_colunas(s, 0.5, 14)
+    s.h2((f"Reparáveis: as {len(grupo)} OS com a empresa passaram do TAT de 110 dias, {um_ano} há mais de um ano"
+          if len(vencidas) == len(grupo) else
+          f"Reparáveis: {len(vencidas)} de {len(grupo)} OS com a empresa passaram do TAT de 110 dias, {um_ano} há mais de um ano"))
+    s.sub("Controle reparáveis C-98, OS em aberto. TAT pela coluna TAT SILOMS.")
+    s.faixa([(str(total), "OS em aberto"), (str(int(empresa.sum())), "com a VEE ONE"), (str(int(terceir.sum())), "nas terceirizadas"),
+             (str(len(vencidas)), "com a empresa e acima\nde 110 dias"), (f"{grupo['tat'].mean():.0f}".replace(".", ","), "dias em média\ncom a empresa"),
+             (str(um_ano), "há mais de um ano")], tam_num=21)
+    s.legenda([(cor, rot) for rot, _, _, cor in FAIXAS_TAT])
+    (xe, le), (xd, ld) = _duas_colunas(s, 0.55, 14)
     y0 = s.y
+    s.texto(xe, y0, "Com a empresa e as terceirizadas, por local e tempo em aberto", 10, "sans", 600)
+    itens = []
+    for local, g in grupo.groupby("onde"):
+        partes = [(int(((g["tat"] >= a) & (g["tat"] <= b)).sum()), cor) for _, a, b, cor in FAIXAS_TAT]
+        itens.append((local, partes, len(g)))
+    itens.sort(key=lambda x: -x[2])
+    larg_rot = max(se.largura(r, fpt(10, "sans")) for r, _, _ in itens) + 4 * MM if itens else 34 * MM
+    yb = se.barras_empilhadas(s, xe, y0 + 7 * MM, le, [(r, p) for r, p, _ in itens], tam_pt=10, alt_barra_mm=6,
+                              gap_mm=2.4, larg_rotulo_px=larg_rot)
+    s.texto(xd, y0, "Todas as OS em aberto, por onde se encontram", 10, "sans", 600)
     cont = onde.value_counts()
-    principais = cont.head(11)
-    resto = int(cont.iloc[11:].sum())
-    itens = [(k, int(v), VINHO if k in VALORES_ONDE_ENCONTRA_EMPRESA else (MUTED if k in VALORES_ONDE_ENCONTRA_TERCEIRIZADA else INK))
-             for k, v in principais.items()]
-    if resto:
-        itens.append(("outros", resto, INK))
-    itens = [("em branco" if k == "sem registro" else k, v, cor) for k, v, cor in itens]
-    s.texto(xe, y0, "Onde se encontra", 10, "sans", 600)
-    yb = barras(s, xe, y0 + 6 * MM, le, itens, tam_pt=9.4, alt_barra_mm=3.0, gap_mm=1.6, larg_rotulo_px=34 * MM)
-    cond = abertas["condicao"].fillna("em branco").astype(str).str.strip().replace("", "em branco").value_counts()
-    s.texto(xd, y0, "Condição", 10, "sans", 600)
-    yb2 = barras(s, xd, y0 + 6 * MM, ld, [(k.capitalize() if k.isupper() else k, int(v), INK) for k, v in cond.head(12).items()],
-                 tam_pt=9.4, alt_barra_mm=3.0, gap_mm=1.6, larg_rotulo_px=62 * MM)
+    itens2 = [(k, int(v), VINHO if k in VALORES_ONDE_ENCONTRA_EMPRESA else (MUTED if k in VALORES_ONDE_ENCONTRA_TERCEIRIZADA else INK))
+              for k, v in cont.head(11).items()]
+    if len(cont) > 11:
+        itens2.append(("outros", int(cont.iloc[11:].sum()), INK))
+    yb2 = barras(s, xd, y0 + 7 * MM, ld, itens2, tam_pt=9.4, alt_barra_mm=3.0, gap_mm=1.6,
+                 larg_rotulo_px=max(se.largura(k, fpt(9.4, "sans")) for k, _, _ in itens2) + 4 * MM if itens2 else 34 * MM)
     s.y = max(yb, yb2)
     mt.fechar(s, "reparáveis")
+
+    linhas = []
+    for _, r in vencidas.iterrows():
+        t = r["tat"]
+        linhas.append([str(r["os"]), str(r["pn"]), nome_item(r["nomenclatura"]), str(r["sn"]).replace("nan", ""),
+                       str(r["unidade_solicitante"]).replace("nan", ""), str(r["onde"]), f_data(r["data_inicio"]),
+                       (inteiro(t), "neg"), (inteiro(t - 110), "neg"),
+                       str(r.get("condicao") if pd.notna(r.get("condicao")) else "").capitalize()])
+    cols = [dict(t="OS"), dict(t="PN"), dict(t="Item", quebra=True, max_mm=60), dict(t="SN"), dict(t="Unidade solicitante"),
+            dict(t="Onde se encontra"), dict(t="Início"), dict(t="Dias em aberto", al="r"), dict(t="Além dos 110 dias", al="r"),
+            dict(t="Condição")]
+    tab = Tabela(cols, linhas, LARG_UTIL, 8.2)
+    _tabela_paginada(mt, "TAT dos reparáveis", f"TAT de 110 dias: {len(vencidas)} OS com a empresa para cobrar, da mais antiga para a mais nova",
+                     "OS com a VEE ONE ou com as terceirizadas, TAT SILOMS acima de 110 dias.", tab,
+                     titulo_cont="TAT de 110 dias, OS para cobrar")
 
 
 def _atrasos(mt, abertas, concl, ini, fim, nome_mes):
@@ -974,9 +1056,11 @@ def _atrasos(mt, abertas, concl, ini, fim, nome_mes):
         linhas.append([r["numero_emergencia"], f"FAB {r['matricula_aeronave']}", nome_item(r["nomenclatura"]), str(r["tpemg"]),
                        f_data(r["data_abertura"]), f_data(r["prazo_entrega"]), f_data(r["atendido_cancelado_dt"]),
                        (inteiro(d) if pd.notna(d) else "", "neg" if pd.notna(d) and d > 0 else None),
-                       ("Atrasado", "neg") if pd.notna(d) and d > 0 else ("No prazo", "teal")])
-    cols = [dict(t="Emergência"), dict(t="Aeronave"), dict(t="Item", quebra=True, max_mm=70), dict(t="Tipo"), dict(t="Abertura"),
-            dict(t="Prazo"), dict(t="Atendida ou cancelada"), dict(t="Dias de atraso", al="r"), dict(t="Situação")]
+                       ("Atrasado", "neg") if pd.notna(d) and d > 0 else ("No prazo", "teal"),
+                       _baixa_curta(r.get("obs_coordenadoria_fiscal"))])
+    cols = [dict(t="Emergência"), dict(t="Aeronave"), dict(t="Item", quebra=True, max_mm=45), dict(t="Tipo"), dict(t="Abertura"),
+            dict(t="Prazo"), dict(t="Atendida ou cancelada"), dict(t="Dias de atraso", al="r"), dict(t="Situação"),
+            dict(t="Baixa (coluna U)", quebra=True, max_mm=70)]
 
     def antes2(s):
         s.faixa([(f"{ini:%d/%m} a {fim:%d/%m}", "período de apuração"), (str(total), "entregas previstas\n(atendidas ou canceladas)"),
@@ -1129,9 +1213,6 @@ def gerar_apresentacao_completa(ano, mes, caminho_saida, caminho_pdf=None, usar_
     notas = _complemento(ano, mes, "notas") or {}
 
     _capa(mt, c, c_ant, ind, ind_ant, nome_mes, nome_ant)
-    if c_ant is not None:
-        mt.secao(f"De {MESES[mes_ant - 1]} para {MESES[mes - 1]}")
-        _gancho(mt, c, c_ant, ind, ind_ant, nome_mes, nome_ant)
     mt.secao("Tabela 1.2: aeronave × dia e MMAM")
     _tabela_12(mt, c, ind, motivo_ind, nome_mes, hoje)
     mt.secao("Negativação por base e por avião")
@@ -1144,8 +1225,10 @@ def gerar_apresentacao_completa(ano, mes, caminho_saida, caminho_pdf=None, usar_
     do_mes, todos = _carregar_emprestimos(ano, mes)
     mt.secao("Empréstimos e devoluções")
     _emprestimos(mt, do_mes, todos, nome_mes, hoje)
-    mt.secao("Reparáveis")
-    _reparaveis(mt, _carregar_reparaveis())
+    cons, rep, c_aberto = _devolucoes(mt, todos, nome_mes, hoje)
+    _devolucoes_destino(mt, cons, rep, c_aberto)
+    mt.secao("Reparáveis e TAT de 110 dias")
+    _reparaveis(mt, _carregar_reparaveis(), hoje)
     abertas, concl, ini, fim = _carregar_atrasos(ano, mes)
     mt.secao("Atrasos e entregas do mês")
     _atrasos(mt, abertas, concl, ini, fim, nome_mes)

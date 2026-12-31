@@ -504,7 +504,7 @@ def painel_ficha(slide, x, y, largura_px, ctx, a, e_anv, rotulo=None, medir=Fals
     pn = Painel(slide, x, y, largura_px, W)
     trechos = _layout_ficha(pn, ctx, a)
     nlin = 1 + max([l for *_, l, _, _ in trechos], default=-1)
-    top = 74 + 30 * nlin + 4 if nlin else 80
+    top = 82 + 30 * nlin + 4 if nlin else 88
     H = top + row * len(e_anv) + 8
     if medir:
         return H * pn.k
@@ -515,7 +515,7 @@ def painel_ficha(slide, x, y, largura_px, ctx, a, e_anv, rotulo=None, medir=Fals
     for tr in trocas:
         if a in (tr["de"], tr["para"]) and tr["data"].month == ini_mes.month and tr["data"].year == ini_mes.year:
             xx = xd(tr["data"])
-            pn.linha(xx, 32, xx, 68, INK, 1, tracejado=(2, 2))
+            pn.linha(xx, 40, xx, 76, INK, 1, tracejado=(2, 2))
             chave = f"peça para o {tr['para']}" if a == tr["de"] else f"peça do {tr['de']}"
             grupos.setdefault(chave, []).append(f"{tr['data']:%d/%m}")
     if grupos:
@@ -524,21 +524,25 @@ def painel_ficha(slide, x, y, largura_px, ctx, a, e_anv, rotulo=None, medir=Fals
             ds = datas[0] if len(datas) == 1 else ", ".join(datas[:-1]) + " e " + datas[-1]
             partes.append(f"{ds}: {chave}")
         pn.texto(RX, 22, "Trocas: " + "; ".join(partes), 8.6, 600, INK, "end")
-    for d in (1, 7, 14, 21, 28):
-        pn.texto(xd(ini_mes + timedelta(days=d - 1)) + dw / 2, 35, f"{d:02d}", 8, 600, MUTED, "middle")
-    pn.texto(LX - 6, 48, "AIFP/IPLR em aberto", 8.5, 600, MUTED, "end")
-    pn.texto(LX - 6, 64, "Negativado na MMAM", 8.5, 600, MUTED, "end")
+    for d in range(1, dias + 1):
+        dia = ini_mes + timedelta(days=d - 1)
+        fds = dia.weekday() >= 5
+        xc = xd(dia) + dw / 2
+        pn.texto(xc, 34, f"{d:02d}", 6.6, 600, MUTED, "middle")
+        pn.texto(xc, 43, SEMANA[dia.weekday()], 6.6, 700 if fds else 400, INK if fds else MUTED, "middle")
+    pn.texto(LX - 6, 56, "AIFP/IPLR em aberto", 8.5, 600, MUTED, "end")
+    pn.texto(LX - 6, 72, "Negativado na MMAM", 8.5, 600, MUTED, "end")
     for d in range(1, dias + 1):
         xx = xd(ini_mes + timedelta(days=d - 1))
         if d > ult:
-            for yy in (39, 55):
+            for yy in (47, 63):
                 pn.ret(xx + 1, yy, dw - 2, 12, None, CINZA, 1, tracejado=(2, 2))
             continue
-        pn.ret(xx + 1, 39, dw - 2, 12, VINHO_L if d in ABERTA[a] else CLARO)
-        pn.ret(xx + 1, 55, dw - 2, 12, VINHO if d in NEG[a] else CLARO)
+        pn.ret(xx + 1, 47, dw - 2, 12, VINHO_L if d in ABERTA[a] else CLARO)
+        pn.ret(xx + 1, 63, dw - 2, 12, VINHO if d in NEG[a] else CLARO)
     for d0, d1, mt, ob_l, linha, x0, xt in trechos:
         x1 = xd(ini_mes + timedelta(days=d1 - 1)) + dw
-        yb = 69 + 30 * linha
+        yb = 77 + 30 * linha
         pn.linha(x0 + 1, yb, x0 + 1, yb + 2, MUTED, 0.8)
         pn.linha(x0 + 1, yb + 2, x1 - 1, yb + 2, MUTED, 0.8)
         pn.linha(x1 - 1, yb + 2, x1 - 1, yb, MUTED, 0.8)
@@ -580,73 +584,4 @@ def painel_ficha(slide, x, y, largura_px, ctx, a, e_anv, rotulo=None, medir=Fals
         if pd.isna(r.fim) or r.fim > fim_mes:
             pn.poligono([(xb0 + 1, yy + 3), (xb0 + 6, yy + 6.5), (xb0 + 1, yy + 10)], fill=cor)
         yy += row
-    return H * pn.k
-
-
-def estado_dias(c, a):
-    """{date: 'neg' | 'aberta' | 'mont' | None} de um avião no mês do contexto `c`."""
-    ctx = c["ctx"]
-    saida = {}
-    pontuado = a in ctx["P"]
-    for d in range(1, c["dias"] + 1):
-        dia = date(c["ano"], c["mes"], d)
-        if not pontuado or d > c["ult"]:
-            saida[dia] = None
-        elif d in ctx["NEG"][a]:
-            saida[dia] = "neg"
-        elif d in ctx["ABERTA"][a]:
-            saida[dia] = "aberta"
-        else:
-            saida[dia] = "mont"
-    return saida
-
-
-def painel_dois_meses(slide, x, y, largura_px, linhas, datas, rot_meses, row=14.5):
-    """Faixa de dias que atravessa a virada do mês (fim do mês anterior + mês atual).
-    linhas: [(base, matricula, {date: estado}, (dias_neg_mes_anterior, dias_neg_mes))]
-    rot_meses: (nome do mês anterior, nome do mês)."""
-    W, LX, RX = 1000, 150, 905
-    n = len(datas)
-    dw = (RX - LX) / n
-    topo = 36
-    H = topo + row * len(linhas) + 34
-    pn = Painel(slide, x, y, largura_px, W)
-    virada = next((i for i, d in enumerate(datas) if d.day == 1 and i > 0), None)
-    if virada is not None:
-        pn.texto(LX + virada * dw / 2, 10, rot_meses[0], 9, 700, MUTED, "middle")
-        pn.texto(LX + virada * dw + (n - virada) * dw / 2, 10, rot_meses[1], 9, 700, INK, "middle")
-    for i, d in enumerate(datas):
-        if d.day in (1, 7, 14, 21, 28) or i == 0 or i == n - 1:
-            pn.texto(LX + i * dw + dw / 2, 27, f"{d.day:02d}", 7.6, 600, MUTED, "middle")
-    pn.texto(RX + 22, 27, rot_meses[0][:3], 8, 600, MUTED, "middle")
-    pn.texto(RX + 62, 27, rot_meses[1][:3], 8, 600, INK, "middle")
-    yy = topo
-    base_ant = None
-    for base, a, estados, (n_ant, n_at) in linhas:
-        if base != base_ant:
-            pn.linha(10, yy, RX + 80, yy, GRID, 1)
-            pn.texto(10, yy + row / 2 + 3.5, base, 9, 700, MUTED)
-            base_ant = base
-        pn.texto(LX - 8, yy + row / 2 + 3.75, f"FAB {a}", 9.6, 700, INK, "end")
-        for i, d in enumerate(datas):
-            st = estados.get(d)
-            xx = LX + i * dw
-            if st is None:
-                pn.ret(xx + 1, yy + 2, dw - 2, row - 3, None, CINZA, 1, tracejado=(2, 2))
-                continue
-            fill = VINHO if st == "neg" else ("hachV" if st == "aberta" else CLARO)
-            pn.ret(xx + 1, yy + 2, dw - 2, row - 3, fill)
-        pn.texto(RX + 22, yy + row / 2 + 3.75, str(n_ant) if n_ant else "–", 9.6, 700 if n_ant else 400,
-                 VINHO if n_ant else MUTED, "middle")
-        pn.texto(RX + 62, yy + row / 2 + 3.75, str(n_at) if n_at else "–", 9.6, 700 if n_at else 400,
-                 VINHO if n_at else MUTED, "middle")
-        yy += row
-    if virada is not None:
-        xv = LX + virada * dw
-        pn.linha(xv, 16, xv, yy + 4, INK, 1.4)
-    pn.linha(10, yy + 2, RX + 80, yy + 2, INK, 1)
-    pn.texto(LX - 8, yy + 20, "negativados no dia", 9, 600, MUTED, "end")
-    for i, d in enumerate(datas):
-        k = sum(1 for *_, est, _ in linhas if est.get(d) == "neg")
-        pn.texto(LX + i * dw + dw / 2, yy + 20, str(k) if k else "", 8.5, 600, VINHO, "middle")
     return H * pn.k
