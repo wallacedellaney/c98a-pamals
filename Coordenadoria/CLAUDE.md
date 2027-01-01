@@ -16,7 +16,7 @@ Nenhuma fonte de dado da Coordenadoria (RAC, Disponibilidade Diária, Vencimento
 * **Vencimentos** — mini-dashboard com duas partes: **TMOT** (planilha única "Vencimentos"/C-98U8, pronta) e **Operadores** (Controle de Vencimentos por base — todos os 9 operadores confirmados incorporados: BAMN, BABE, CLA, BANT, BABR, PAMA-LS, DACTA II, BACO, BACG). Ver `00_Instrucoes/vencimentos.md`.
 * **Diagonal de Manutenção** — linha do tempo (Gantt) de indisponibilidade projetada por aeronave, a partir de hoje, com resumo mensal embaixo. Todos os 9 operadores incorporados (PAMA-LS/BACG com confiança "aproximada" — binário não transferiu íntegro). Ver `00_Instrucoes/diagonal_manutencao.md`.
 * **Motores** (2026-07-14) — situação de motores (SILOMS) e hélices, projeção de TBO/HSI (com os comentários de célula da Diagonal Nova, mostrada também na Diagonal de Manutenção) e ordens de serviço em andamento, a partir da planilha pessoal do Wallace "MOTORES C-98". Compartilhada com a conta de serviço em 2026-07-15 — entrou na automação de 2 em 2h. Ver `00_Instrucoes/motores.md`.
-* **Previsão Mensal** — stub, escopo ainda não definido.
+* **Previsão Mensal** — fora do menu desde 01/01/2027, a pedido do Wallace, porque a página estava vazia. O esboço segue em `secoes/previsao_mensal.py`; para voltar, definir com ele o que mostrar e recolocar em `PAGINAS` (`coordenadoria_app.py`).
 * **Dashboard (Frota por base)** — refeito em 01/01/2027: todos os aviões por base, diagonal de cada base e ficha completa ao clicar. Ver `00_Instrucoes/painel_frota.md`.
 
 ## Padrão de módulos Python

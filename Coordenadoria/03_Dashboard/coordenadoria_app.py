@@ -15,7 +15,7 @@ from shared import horario
 from coordenadoria.components.fontes_dados import secao_fontes_dados
 from coordenadoria.components.paleta import AMBER, SECONDARY, LINE, PANEL, STATUS, INK
 from coordenadoria.data.carregar_dados import carregar_tudo
-from coordenadoria.secoes import dashboard_geral, rac, disponibilidade_diaria, diagonal_manutencao, vencimentos, motores, previsao_mensal, rotina, nao_bate
+from coordenadoria.secoes import dashboard_geral, rac, disponibilidade_diaria, diagonal_manutencao, vencimentos, motores, rotina, nao_bate
 from coordenadoria.utils import atualizar_dados_rac
 
 PAGINAS = {
@@ -26,7 +26,6 @@ PAGINAS = {
     "Diagonal de Manutenção": diagonal_manutencao,
     "Vencimentos": vencimentos,
     "Motores": motores,
-    "Previsão Mensal": previsao_mensal,
     "Rotina": rotina,
 }
 
@@ -47,7 +46,7 @@ def _menu():
 
 
 def render(ao_voltar=None):
-    if "coord_pagina" not in st.session_state:
+    if st.session_state.get("coord_pagina") not in PAGINAS:
         st.session_state["coord_pagina"] = "Dashboard"
 
     dados = carregar_tudo()

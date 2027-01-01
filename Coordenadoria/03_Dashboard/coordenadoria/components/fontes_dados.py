@@ -87,13 +87,6 @@ FONTES = [
         "Frequência": "Acompanha as fontes acima",
         "_chave": None,
     },
-    {
-        "Informação": "Previsão Mensal",
-        "De onde vem": "Ainda não definida (stub)",
-        "Como é atualizado": "—",
-        "Frequência": "—",
-        "_chave": None,
-    },
 ]
 
 
