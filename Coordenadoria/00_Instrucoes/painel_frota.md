@@ -45,8 +45,8 @@ Regra do Wallace (01/01/2027): **peça da VEE ONE segue a planilha de emergênci
 
 Painel rolável na ficha (`data/historico.py`): mudanças na diária, emergências abertas e atendidas, tratamentos e comentários dos grupos, dos últimos 180 dias.
 Na tela, os comentários dos grupos têm aba própria, **WhatsApp**, e no "Tudo" aparecem com a marca WhatsApp e o nome do grupo.
-**O repositório é público, então a conversa só entra cifrada** em `02_Dados_Tratados/comentarios_grupos.cifrado`. O Mac cifra com a chave pública da conta de serviço (`chave_publica.pem`) e só o site abre, com a chave privada que está nas Secrets do Streamlit (`data/cofre.py`). Se a conta de serviço trocar de chave, gerar de novo o `chave_publica.pem` com `cofre.chave_publica()`.
-Quem grava é `escritorio-fiscalizacao/ferramentas/grupos_site.py`, no Mac: só os grupos "Demandas C-98", sem nome nem telefone; conversa direta nunca entra. Com `--local` ele gera o arquivo aberto `comentarios_grupos.json`, só para ver a tela no Mac; esse está no `.gitignore` e não pode ser publicado.
+**A conversa nunca passa por este repositório, que é público.** O Mac grava os comentários numa planilha privada do Wallace (`escritorio-fiscalizacao/ferramentas/grupos_site.py`; só os grupos "Demandas C-98", sem nome nem telefone; conversa direta nunca entra) e o site lê dela com a conta de serviço, depois da senha (`carregar_comentarios_grupos()`, atualiza a cada 30 min). A planilha precisa estar compartilhada só com a conta de serviço, como editora.
+O arquivo local `comentarios_grupos.json` (`--local`) serve para ver a tela no Mac e está no `.gitignore`.
 
 ## Motor trocado que a planilha ainda não mostra
 
