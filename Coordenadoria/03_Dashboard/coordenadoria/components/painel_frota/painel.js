@@ -143,14 +143,17 @@ function fichaMotor(a) {
   return [`<b>${esc(m.sn)}</b>`, m.saldo != null ? `${num(m.saldo)} h disponíveis` : "", m.tso != null ? `${num(m.tso)} h voadas (TSO)` : "", esc(m.evento)].filter(Boolean).join("<br>");
 }
 
-const FONTE = { grupo: ["Grupo", "ciano"], diaria: ["Diária", "ambar"], emergencia: ["Emergência", "vermelho"], tratamento: ["Tratamento", "lilas"] };
+const FONTE = { whatsapp: ["WhatsApp", "verde"], diaria: ["Diária", "ambar"], emergencia: ["Emergência", "vermelho"], tratamento: ["Tratamento", "lilas"] };
+const BALAO = '<svg class="balao" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2a6.6 6.6 0 0 0-5.7 9.9L1.3 14.7l3.7-1A6.6 6.6 0 1 0 8 1.2z"/></svg>';
 
-function historico(a, aba) {
-  const tem = Object.keys(FONTE).filter((f) => a.historico.some((h) => h.fonte === f)), atual = tem.includes(aba) ? aba : "";
+function historico(a, aba, p) {
+  const tem = Object.keys(FONTE).filter((f) => f === "whatsapp" || a.historico.some((h) => h.fonte === f)), atual = tem.includes(aba) ? aba : "";
   const lista = a.historico.filter((h) => !atual || h.fonte === atual);
+  const vazio = atual === "whatsapp" ? (p.whatsapp ? "Nenhum comentário dos grupos sobre este avião nos últimos 120 dias." : "Os comentários dos grupos ainda não estão ligados ao site.") : "Nada registrado nos últimos seis meses.";
+  const origem = (h) => h.fonte === "whatsapp" ? `${BALAO}WhatsApp</b> <span class="suave">grupo ${esc(h.marca)}</span>` : `${FONTE[h.fonte][0]}</b>`;
   return `<aside class="historico"><h5>Histórico</h5>
-    <div class="abas"><button data-aba="" aria-pressed="${!atual}">Tudo</button>${tem.map((f) => `<button data-aba="${f}" class="${FONTE[f][1]}" aria-pressed="${atual === f}">${FONTE[f][0]}</button>`).join("")}</div>
-    <ol tabindex="0" aria-label="Histórico do FAB ${esc(a.mat)}, do mais novo para o mais antigo">${lista.map((h) => `<li class="${FONTE[h.fonte][1]}"><p><span class="suave">${esc(h.data)}</span> <b class="tom">${FONTE[h.fonte][0]}</b></p><p>${h.sit ? `${esc(SITUACAO[h.sit] ?? h.sit)} (${esc(h.sit)})${h.texto ? ". " : ""}` : ""}${esc(h.texto)}</p></li>`).join("") || "<li>Nada registrado nos últimos seis meses.</li>"}</ol></aside>`;
+    <div class="abas"><button data-aba="" aria-pressed="${!atual}">Tudo</button>${tem.map((f) => `<button data-aba="${f}" class="${FONTE[f][1]}" aria-pressed="${atual === f}">${f === "whatsapp" ? BALAO : ""}${FONTE[f][0]}</button>`).join("")}</div>
+    <ol tabindex="0" aria-label="Histórico do FAB ${esc(a.mat)}, do mais novo para o mais antigo">${lista.map((h) => `<li class="${FONTE[h.fonte][1]}"><p><span class="suave">${esc(h.data)}</span> <b class="tom">${origem(h)}</p><p>${h.fonte === "diaria" ? `${esc(SITUACAO[h.marca] ?? h.marca)} (${esc(h.marca)})${h.texto ? ". " : ""}` : ""}${esc(h.texto)}</p></li>`).join("") || `<li class="ardosia">${vazio}</li>`}</ol></aside>`;
 }
 
 function ficha(a, p, aba) {
@@ -164,7 +167,7 @@ function ficha(a, p, aba) {
     <div class="corpo"><div><div class="colunas"><div><h5>Motor</h5>${fichaMotor(a)}${m.faltaHelice ? "<br><b>Falta hélice</b>, segundo o RAC." : ""}${p.motoresDe && !m.trocado ? `<br><span class="suave">planilha de ${esc(p.motoresDe)}</span>` : ""}${m.comentario ? `<details><summary>Comentário da planilha</summary><p>${esc(m.comentario)}</p></details>` : ""}</div>
       <div><h5>Inspeções nos próximos ${p.horizonte} dias</h5>${a.eventos.length ? `<ul>${a.eventos.map((e) => `<li>${esc(e.quando)}${e.mensal ? " (só o mês)" : ""}: ${esc(e.motivo)}</li>`).join("")}</ul>` : a.parada && a.parada.semData ? "Parado sem data; a diagonal volta a valer depois da DPE." : a.semDiagonal ? "Nenhuma lançada na diagonal." : "Nenhuma nesse período."}${a.diagonalDe ? `<p class="suave">diagonal de ${esc(a.diagonalDe)}</p>` : ""}</div></div>
     ${oQueFalta(a, p)}
-    <div class="acoes"><button class="acao" data-ir="Disponibilidade Diária">Histórico na diária</button><button class="acao" data-ir="RAC">RAC</button><button class="acao" data-ir="Diagonal de Manutenção">Diagonal completa</button><button class="acao" data-ir="Motores">Motores</button></div></div>${historico(a, aba)}</div></section>`;
+    <div class="acoes"><button class="acao" data-ir="Disponibilidade Diária">Histórico na diária</button><button class="acao" data-ir="RAC">RAC</button><button class="acao" data-ir="Diagonal de Manutenção">Diagonal completa</button><button class="acao" data-ir="Motores">Motores</button></div></div>${historico(a, aba, p)}</div></section>`;
 }
 
 export default function (component) {
@@ -197,7 +200,7 @@ export default function (component) {
     if ("fechar" in d) { const m = e.sel; e.sel = null; return desenhar(`.linha[data-mat="${CSS.escape(m)}"]`); }
     if ("aba" in d) {  // troca só o histórico, para não fechar as peças abertas
       e.aba = d.aba;
-      raiz.querySelector(".historico").outerHTML = historico(avioes.find((a) => a.mat === e.sel), e.aba);
+      raiz.querySelector(".historico").outerHTML = historico(avioes.find((a) => a.mat === e.sel), e.aba, p);
       return raiz.querySelector(`[data-aba="${d.aba}"]`).focus({ preventScroll: true });
     }
     if (d.num) { e.filtro = e.filtro === +d.num ? null : +d.num; return desenhar(`[data-num="${d.num}"]`); }

@@ -84,8 +84,9 @@ button.linha:hover { background: #ffffff0a; } button.linha[aria-pressed=true] { 
 .corpo { display: grid; gap: 22px 28px; margin-top: 18px; } .corpo > div { min-width: 0; } .corpo .colunas { margin: 0 0 18px; }
 .historico { min-width: 0; } .abas { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
 .abas button { --cor: var(--tinta); border-radius: 6px; padding: 4px 10px; font-size: 13.5px; background: #ffffff12; } .abas button:hover { background: #ffffff22; }
-.abas .ciano { --cor: var(--ciano); } .abas .ambar { --cor: var(--ambar); } .abas .vermelho { --cor: var(--vermelho); } .abas .lilas { --cor: var(--lilas); }
+.abas .verde { --cor: var(--verde); } .abas .ambar { --cor: var(--ambar); } .abas .vermelho { --cor: var(--vermelho); } .abas .lilas { --cor: var(--lilas); }
 .abas button[aria-pressed=true] { background: var(--cor); color: var(--noite); font-weight: 700; }
+.balao { width: 13px; height: 13px; fill: currentColor; margin-right: 5px; vertical-align: -1px; }
 .historico ol { list-style: none; margin: 0; padding: 0 10px 0 0; max-height: 520px; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #4a5c69 transparent; }
 .historico li { border-left: 3px solid var(--cor); padding: 1px 0 1px 12px; margin-bottom: 14px; font-size: 14px; overflow-wrap: anywhere; }
 @container (min-width: 1000px) { .corpo { grid-template-columns: minmax(0, 1fr) 350px; } }

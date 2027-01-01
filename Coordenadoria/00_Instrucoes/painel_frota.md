@@ -44,8 +44,9 @@ Regra do Wallace (01/01/2027): **peça da VEE ONE segue a planilha de emergênci
 ## Histórico do avião
 
 Painel rolável na ficha (`data/historico.py`): mudanças na diária, emergências abertas e atendidas, tratamentos e comentários dos grupos, dos últimos 180 dias.
-Os comentários vêm de `02_Dados_Tratados/comentarios_grupos.json`, gerado no Mac por `escritorio-fiscalizacao/ferramentas/grupos_site.py` (só os grupos "Demandas C-98", sem nome nem telefone; conversa direta nunca entra).
-**Esse arquivo está no `.gitignore` porque o repositório é público.** Só versionar depois que o Wallace tornar o repositório privado.
+Na tela, os comentários dos grupos têm aba própria, **WhatsApp**, e no "Tudo" aparecem com a marca WhatsApp e o nome do grupo.
+**A conversa nunca passa por este repositório, que é público.** O Mac grava os comentários numa planilha privada do Wallace (`escritorio-fiscalizacao/ferramentas/grupos_site.py`; só os grupos "Demandas C-98", sem nome nem telefone; conversa direta nunca entra) e o site lê dela com a conta de serviço, depois da senha (`carregar_comentarios_grupos()`, atualiza a cada 30 min). `COMENTARIOS_PLANILHA_ID` vazio = ainda não ligada. A planilha precisa estar compartilhada só com a conta de serviço, como editora.
+O arquivo local `comentarios_grupos.json` (`--local`) serve para ver a tela no Mac e está no `.gitignore`.
 
 ## Motor trocado que a planilha ainda não mostra
 

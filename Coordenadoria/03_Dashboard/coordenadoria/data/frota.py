@@ -262,6 +262,6 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos
     return {"hoje": _br(hoje), "diaria": _br(ultimo), "horizonte": HORIZONTE, "meses": meses, "bases": saida,
             "resumo": {"disponiveis": _num(resumo.get("disponiveis_hoje")), "montadas": _num(resumo.get("montadas_hoje")),
                        "esforco": _num(resumo.get("esforco_percentual"))},
-            "motoresDe": datas.get("motores", ""), "racDe": datas.get("rac", ""),
+            "whatsapp": bool((grupos or {}).get("itens")), "motoresDe": datas.get("motores", ""), "racDe": datas.get("rac", ""),
             "fontes": [f"Diária de {_br(ultimo)}"] + [f"{nome} de {datas[chave]}" for chave, nome in (
                 ("emergencias", "Emergências"), ("rac", "RAC"), ("motores", "Motores")) if chave in datas]}

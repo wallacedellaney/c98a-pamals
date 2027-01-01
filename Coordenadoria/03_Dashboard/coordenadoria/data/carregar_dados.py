@@ -76,12 +76,36 @@ def carregar_tratamentos():
     return _ler_json(str(caminho), caminho.stat().st_mtime) if caminho.exists() else {}
 
 
+# Planilha privada com os comentários dos grupos das bases. O repositório é
+# público, então a conversa nunca passa por ele: o Mac grava na planilha
+# (escritorio-fiscalizacao/ferramentas/grupos_site.py) e o site lê daqui com a
+# conta de serviço, só depois da senha. Vazio = ainda não ligada.
+COMENTARIOS_PLANILHA_ID = ""
+COMENTARIOS_ABA = "Comentarios"
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def _ler_comentarios_da_planilha(planilha_id):
+    from shared import drive_sync
+
+    drive_sync.garantir_credencial_arquivo()
+    linhas = drive_sync.ler_linhas(planilha_id, COMENTARIOS_ABA, "A:D")
+    return [dict(zip(("aeronave", "data", "grupo", "texto"), r)) for r in linhas[1:] if len(r) == 4]
+
+
 def carregar_comentarios_grupos():
-    """Comentários dos grupos das bases, gerados no Mac por
-    escritorio-fiscalizacao/ferramentas/grupos_site.py. O arquivo está no
-    .gitignore enquanto o repositório for público; sem ele, a ficha mostra o resto."""
+    """{"itens": [...]} com os comentários por avião. No Mac, o arquivo local
+    (fora do git) serve para ver a tela; no site, vale a planilha. Qualquer
+    falha deixa a ficha sem os comentários, nunca derruba a página."""
     caminho = DADOS_TRATADOS / "comentarios_grupos.json"
-    return _ler_json(str(caminho), caminho.stat().st_mtime) if caminho.exists() else {}
+    if caminho.exists():
+        return _ler_json(str(caminho), caminho.stat().st_mtime)
+    if not COMENTARIOS_PLANILHA_ID:
+        return {}
+    try:
+        return {"itens": _ler_comentarios_da_planilha(COMENTARIOS_PLANILHA_ID)}
+    except Exception:  # noqa: BLE001 (credencial, rede ou compartilhamento)
+        return {}
 
 
 def carregar_datas_fontes():

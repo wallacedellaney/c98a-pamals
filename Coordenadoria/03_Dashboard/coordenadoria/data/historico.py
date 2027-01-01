@@ -30,9 +30,9 @@ def montar_historico(dias, emergencias, registro, grupos, hoje):
     for mat in {m for frota in dias.values() for m in frota}:
         por_aviao[mat] = _da_diaria(dias, mat, desde)
 
-    def junta(mat, dia, fonte, texto):
+    def junta(mat, dia, fonte, texto, grupo=""):
         if dia and desde <= dia <= hoje and mat in por_aviao:
-            por_aviao[mat].append((dia, fonte, texto, ""))
+            por_aviao[mat].append((dia, fonte, texto, grupo))
     for e in emergencias:
         peca = f"{e['item']} ({e['tipo']}, {e['provedor']}, {e['numero']})"
         junta(e["aeronave"], e["abertura"], "emergencia", f"Aberta: {peca}")
@@ -42,7 +42,8 @@ def montar_historico(dias, emergencias, registro, grupos, hoje):
         mat = _matricula(t.get("aeronave")) or numero_mat.get(_texto(t.get("emergencia")), "")
         junta(mat, _data(t.get("data")), "tratamento", f"{_texto(t.get('texto'))} ({_texto(t.get('origem'))})")
     for g in (grupos or {}).get("itens", []):
-        junta(_matricula(g.get("aeronave")), _data(g.get("data")), "grupo", f"{_texto(g.get('grupo'))}: {_texto(g.get('texto'))}")
-    return {mat: [{"data": f"{d:%d/%m/%Y}", "fonte": f, "texto": t, "sit": s}
-                  for d, f, t, s in sorted(itens, key=lambda i: i[0], reverse=True)[:LIMITE]]
+        junta(_matricula(g.get("aeronave")), _data(g.get("data")), "whatsapp", _texto(g.get("texto")), _texto(g.get("grupo")))
+    # "marca" é a situação na diária e o nome do grupo no WhatsApp.
+    return {mat: [{"data": f"{d:%d/%m/%Y}", "fonte": f, "texto": t, "marca": m}
+                  for d, f, t, m in sorted(itens, key=lambda i: i[0], reverse=True)[:LIMITE]]
             for mat, itens in por_aviao.items()}

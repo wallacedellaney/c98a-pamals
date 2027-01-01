@@ -240,8 +240,8 @@ class PainelTest(unittest.TestCase):
                             {"aeronave": "2709", "data": "2025-01-01", "grupo": "BABR", "texto": "velho"}]}
         h = aviao(f.montar_painel({"disp_aeronaves": aer}, pd.DataFrame([linha], columns=range(23)), {}, HOJE, grupos=grupos), "2709")["historico"]
         self.assertEqual([(i["data"][:5], i["fonte"]) for i in h],
-                         [("30/12", "grupo"), ("28/12", "emergencia"), ("20/12", "emergencia"), ("17/12", "diaria")])
-        self.assertEqual((h[0]["texto"], h[3]["texto"], h[3]["sit"]), ("BABR: Peça chegou", "HSI; DPE 22/12/2026", "II"))
+                         [("30/12", "whatsapp"), ("28/12", "emergencia"), ("20/12", "emergencia"), ("17/12", "diaria")])
+        self.assertEqual((h[0]["texto"], h[0]["marca"], h[3]["texto"], h[3]["marca"]), ("Peça chegou", "BABR", "HSI; DPE 22/12/2026", "II"))
 
     def test_movimentacao_nao_e_inspecao(self):
         for texto in ("RECEBIDO DA EEAR EM 09/04/26", "ANV ACIDENTADA", "RECOLHIDA", "CLA", "0.15", "IS"):
