@@ -20,7 +20,7 @@ Substituiu o Dashboard antigo (totais e gráficos sem clique).
 * **Livres na semana** = aviões em linha menos os parados e os em inspeção. Faixa (ex.: 0–3) quando a diagonal só informa o mês. Cinza quando falta diagonal de algum deles. IP, AD e montagem (2726, 2728, 2730, 2734) ficam fora da conta.
 * **Não fecha** = mesmas regras graves da página "O que não bate" (`data/cruzamento.py`).
 * **Motor em atenção** = falta motor no RAC, HSI na ocorrência da diária, TBO/HSI previsto em até 90 dias (ou já passado), ou até 100 h disponíveis.
-* **Sem tratamento** = emergência aberta sem nada na coluna da coordenadoria, na da VEE ONE, em nota da coordenação no SILOMS (TCTR) nem no registro abaixo, e que o SILOMS não dá como expedida. Não conta a montagem. Observação do SILOMS que só diz quem pediu ("ATD ANV 2740 SOL...") aparece na ficha, mas não é tratamento.
+* **Sem registro** (era "sem tratamento" até 01/01/2027; o Wallace lembrou que às vezes alguém tratou e só falta escrever, como no recesso). A tela mostra há quantos dias cada uma está aberta e quantas passam de 60 dias. Definição: emergência aberta sem nada na coluna da coordenadoria, na da VEE ONE, em nota da coordenação no SILOMS (TCTR) nem no registro abaixo, e que o SILOMS não dá como expedida. Não conta a montagem. Observação do SILOMS que só diz quem pediu ("ATD ANV 2740 SOL...") aparece na ficha, mas não é tratamento.
 
 ## Visual (01/01/2027, 2ª versão, pedido do Wallace)
 

@@ -2,11 +2,14 @@ const GRUPOS = [
   ["verde", "disponíveis", (a) => a.voando], ["ambar", "voltam com data", (a) => cor(a) === "ambar"],
   ["vermelho", "sem data", (a) => cor(a) === "vermelho"], ["ardosia", "em montagem ou parada longa", (a) => cor(a) === "ardosia"],
 ];
+const ANTIGA = 60; // dias em aberto a partir dos quais a falta de registro já não parece só atraso
 const ALERTAS = [
   ["ciano", "voltam em até 7 dias", (a) => a.dpeDias !== null && a.dpeDias >= 0 && a.dpeDias <= 7],
   ["vermelho", "com informação que não fecha", (a) => a.naoFecha],
   ["ambar", "com motor em atenção", (a) => a.motorAtencao],
-  ["lilas", "emergências sem tratamento", (a) => a.semTratamento > 0, (l) => l.reduce((s, a) => s + a.semTratamento, 0)],
+  // "Sem registro", não "sem tratamento": às vezes alguém tratou e só falta escrever (Wallace, 01/01/2027).
+  ["lilas", "emergências sem registro", (a) => a.semRegistro.length > 0, (l) => l.reduce((s, a) => s + a.semRegistro.length, 0),
+    (l) => { const n = l.flatMap((a) => a.semRegistro).filter((d) => d > ANTIGA).length; return n ? `${n} ${n === 1 ? "aberta" : "abertas"} há mais de ${ANTIGA} dias` : ""; }],
 ];
 
 function topo(p, avioes, e) {
@@ -14,7 +17,7 @@ function topo(p, avioes, e) {
   return `<header class="patio"><div class="manchete"><h2 class="grande">${num(disp)}${p.resumo.montadas ? ` <span>de ${num(p.resumo.montadas)}</span>` : ""}</h2><p>aviões montados estão disponíveis</p><p class="suave">diária de ${esc(p.diaria)}</p></div>
     <div class="fila">${GRUPOS.map(([c, nome, f]) => { const l = avioes.filter(f).sort((a, b) => a.mat.localeCompare(b.mat)); return l.length ? `<div class="grupo ${c}"><div>${l.map((a) =>
       `<button class="aviao" data-mat="${esc(a.mat)}" data-onde="t" aria-pressed="${e.sel === a.mat}" title="${esc([SITUACAO[a.sit] ?? a.sit, quando(a)].filter(Boolean).join(", "))}">${AVIAO}${esc(a.mat)}</button>`).join("")}</div><p><b>${l.length}</b> ${nome}</p></div>` : ""; }).join("")}</div></header>
-    <div class="alertas">${ALERTAS.map(([c, nome, f, soma], i) => { const l = avioes.filter(f); return `<button class="alerta ${c}" data-num="${i}" aria-pressed="${e.filtro === i}"><b>${soma ? soma(l) : l.length}</b><span>${nome}</span></button>`; }).join("")}
+    <div class="alertas">${ALERTAS.map(([c, nome, f, soma, extra], i) => { const l = avioes.filter(f); return `<button class="alerta ${c}" data-num="${i}" aria-pressed="${e.filtro === i}"><b>${soma ? soma(l) : l.length}</b><span>${nome}${extra?.(l) ? `<small>${extra(l)}</small>` : ""}</span></button>`; }).join("")}
       ${x == null ? "" : `<div class="alerta esforco verde"><span>Esforço aéreo do ano <b>${num(x, 1)}%</b></span><i><i style="width:${Math.min(x, 100)}%"></i></i></div>`}</div>`;
 }
 
@@ -70,7 +73,7 @@ function sinais(a) {
   if (baixadas.length) s.push(`${baixadas.length} na RAC já com baixa`);
   if (a.naoFecha) s.push('<span class="tom vermelho">não fecha</span>');
   if (a.motorAtencao) s.push(`<span class="tom ambar">${esc(m.falta ? "falta motor" : m.evento || (m.saldo != null ? `motor com ${num(m.saldo)} h` : "motor em atenção"))}</span>`);
-  if (a.semTratamento) s.push(`<span class="tom lilas">${a.semTratamento} sem tratamento</span>`);
+  if (a.semRegistro.length) s.push(`<span class="tom lilas">${a.semRegistro.length} sem registro, ${a.semRegistro.length > 1 ? "até " : ""}${plural(a.semRegistro[0], "dia", "dias")}</span>`);
   return `<span class="sinais">${s.map((i) => i.startsWith("<") ? i : `<span>${i}</span>`).join("")}</span>`;
 }
 
@@ -96,12 +99,12 @@ function detalhe(i) {
   const campo = (rotulo, valor) => valor ? `<div><dt>${rotulo}</dt><dd>${valor}</dd></div>` : "";
   return `${i.nota ? `<p class="obs">${esc(i.nota)}</p>` : ""}${i.emgs.map((e) => {
     const textos = [["Coordenadoria", e.coord], ["VEE ONE", e.empresa], ["SILOMS", e.obs]].filter(([, t]) => t && t !== e.tratamento);
-    return `<dl class="campos">${campo("Emergência", esc(e.numero))}${campo("Tipo", esc(e.tipo))}${campo("Provedor", esc(e.provedor) || "não informado")}${campo("Situação no SILOMS", esc(e.situacao))}${campo("Aberta em", esc(e.abertura))}${campo("Prazo", e.prazo ? `<span class="${e.vencida && !e.baixa ? "vencida" : ""}">${esc(e.prazo)}</span>` : "")}${campo(e.provedor === "VEE ONE" ? "DPE da empresa" : "DPE", esc(e.dpe) || "não informada")}${campo("Baixa na planilha", esc(e.baixa))}</dl>
-      <p>${e.tratamento ? `<b>Tratamento:</b> ${esc(e.tratamento)}${e.fonte ? ` <span class="suave">(${esc(e.fonte)})</span>` : ""}` : '<b class="falta">Sem tratamento registrado.</b>'}</p>${textos.length ? `<details><summary>Ver tudo que foi escrito</summary>${textos.map(([q, t]) => `<p><span class="suave">${q}:</span> ${esc(t)}</p>`).join("")}</details>` : ""}`;
+    return `<dl class="campos">${campo("Emergência", esc(e.numero))}${campo("Tipo", esc(e.tipo))}${campo("Provedor", esc(e.provedor) || "não informado")}${campo("Situação no SILOMS", esc(e.situacao))}${campo("Aberta em", e.abertura ? `${esc(e.abertura)}${e.dias == null ? "" : `<br><span class="suave">há ${plural(e.dias, "dia", "dias")}</span>`}` : "")}${campo("Prazo", e.prazo ? `<span class="${e.vencida && !e.baixa ? "vencida" : ""}">${esc(e.prazo)}</span>` : "")}${campo(e.provedor === "VEE ONE" ? "DPE da empresa" : "DPE", esc(e.dpe) || "não informada")}${campo("Baixa na planilha", esc(e.baixa))}</dl>
+      <p>${e.tratamento ? `<b>Tratamento:</b> ${esc(e.tratamento)}${e.fonte ? ` <span class="suave">(${esc(e.fonte)})</span>` : ""}` : '<b class="falta">Sem registro de tratamento.</b>'}</p>${textos.length ? `<details><summary>Ver tudo que foi escrito</summary>${textos.map(([q, t]) => `<p><span class="suave">${q}:</span> ${esc(t)}</p>`).join("")}</details>` : ""}`;
   }).join("")}`;
 }
 
-const peca = (i) => `<details class="peca"><summary><span><b>${esc(i.item)}</b><small>${esc(i.pn)}${i.qtd > 1 ? `, ${i.qtd} un.` : ""}</small></span><span class="tom ${i.cor}">${esc(i.rotulo)}</span></summary><div>${detalhe(i)}</div></details>`;
+const peca = (i) => `<details class="peca"><summary><span><b>${esc(i.item)}</b><small>${esc(i.pn)}${i.qtd > 1 ? `, ${i.qtd} un.` : ""}${i.emgs[0]?.dias != null ? `, aberta há ${plural(i.emgs[0].dias, "dia", "dias")}` : ""}</small></span><span class="tom ${i.cor}">${esc(i.rotulo)}</span></summary><div>${detalhe(i)}</div></details>`;
 
 const DONOS = [["VEE ONE", "VEE ONE", "ciano"], ["FAB", "FAB", "ambar"], ["", "Sem provedor definido", "lilas"]];
 

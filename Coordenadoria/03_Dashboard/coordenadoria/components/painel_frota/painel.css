@@ -32,6 +32,7 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--tinta); o
 .alertas { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 12px 0 30px; }
 .alerta { display: flex; align-items: center; gap: 12px; border-radius: 8px; padding: 10px 14px; font-size: 14px; line-height: 1.3; background: color-mix(in srgb, var(--cor) 15%, var(--noite)); }
 .alerta b { font-size: 30px; line-height: 1; color: var(--cor); }
+.alerta small { display: block; font-size: 13px; color: var(--suave); } button.alerta[aria-pressed=true] small { color: inherit; }
 button.alerta:hover { background: color-mix(in srgb, var(--cor) 24%, var(--noite)); }
 button.alerta[aria-pressed=true] { background: var(--cor); color: var(--noite); } button.alerta[aria-pressed=true] b { color: var(--noite); }
 .esforco { flex-direction: column; align-items: stretch; gap: 6px; justify-content: center; }

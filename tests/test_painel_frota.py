@@ -120,9 +120,17 @@ class FaltaTest(unittest.TestCase):
         self.assertEqual((rac["A1"]["dono"], rac["A1"]["nota"]), ("FAB", "Na planilha, esta emergência está no FAB 2732."))
         self.assertEqual((rac["B2"]["dono"], rac["B2"]["rotulo"], rac["B2"]["emgs"][0]["tratamento"]), ("", "expedido", "TCTR em cotação"))
 
+    def test_dias_em_aberto_da_mais_antiga_para_a_mais_nova(self):
+        linhas = [self.linha("111111111", "A1"), self.linha("222222222", "B2"), self.linha("333333333", "C3", baixa=pd.Timestamp(2026, 12, 29))]
+        for linha, dia in zip(linhas, (pd.Timestamp(2026, 12, 25), pd.Timestamp(2026, 9, 18), pd.Timestamp(2026, 9, 1))):
+            linha[9] = dia
+        _, _, a = self.falta(["C3"], linhas)
+        self.assertEqual(a["semRegistro"], [108, 10])
+        self.assertIsNone(emergencias(a)["333333333"]["dias"])
+
     def test_expedido_no_siloms_nao_conta_como_sem_tratamento(self):
         _, _, a = self.falta([], [self.linha("111111111", "A1", situacao="Expedido total"), self.linha("222222222", "B2")])
-        self.assertEqual((a["nEmergencias"], a["semTratamento"]), (2, 1))
+        self.assertEqual((a["nEmergencias"], len(a["semRegistro"])), (2, 1))
 
 
 class PainelTest(unittest.TestCase):

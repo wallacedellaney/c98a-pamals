@@ -76,7 +76,9 @@ def _emergencia(e, tratamentos, obs_siloms, hoje):
         texto, fonte = "", ""
     baixa = _data(e["baixa"])
     return {"numero": e["numero"], "tipo": e["tipo"], "provedor": e["provedor"], "situacao": situacao,
-            "abertura": _br(e["abertura"]) if e.get("abertura") else "", "baixa": _br(baixa) if baixa else e["baixa"],
+            "abertura": _br(e["abertura"]) if e.get("abertura") else "",
+            # Dias em aberto; com baixa, não conta mais.
+            "dias": (hoje - e["abertura"]).days if e.get("abertura") and not e["baixa"] else None, "baixa": _br(baixa) if baixa else e["baixa"],
             "prazo": _br(e["prazo"]) if e["prazo"] else "", "vencida": bool(e["prazo"] and e["prazo"] < hoje),
             "dpe": _br(e["dpe"]) if e["dpe"] else "", "tratamento": texto, "fonte": fonte,
             "coord": e["coord"], "empresa": e["empresa"], "obs": obs}
@@ -247,7 +249,8 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos
             "motorAtencao": not longa and em_atencao(motor, a["ocorrencia"]),
             "naoFecha": not longa and any(x["regra"] in cruzamento.GRAVES for x in fatos),
             "fatos": [{"fato": x["fato"]} for x in fatos if x["regra"] not in ("dpe-adiada", "sem-dpe")],
-            "nEmergencias": len(meus), "semTratamento": 0 if longa else sum(not e["tratamento"] for e in meus),
+            "nEmergencias": len(meus), # Dias em aberto de cada emergência sem nada escrito, da mais antiga para a mais nova.
+            "semRegistro": [] if longa else sorted((e["dias"] or 0 for e in meus if not e["tratamento"]), reverse=True),
             "tratamento": list(tratamentos[mat]) if mat in tratamentos else None,
             "historico": historico.get(mat, []),
             "falta": faltas.montar_faltas(mat, faltam, emergencias, por_numero, siloms, formatar, hoje),
