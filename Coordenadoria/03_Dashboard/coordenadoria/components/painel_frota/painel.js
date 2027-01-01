@@ -149,7 +149,7 @@ const BALAO = '<svg class="balao" viewBox="0 0 16 16" aria-hidden="true"><path d
 function historico(a, aba, p) {
   const tem = Object.keys(FONTE).filter((f) => f === "whatsapp" || a.historico.some((h) => h.fonte === f)), atual = tem.includes(aba) ? aba : "";
   const lista = a.historico.filter((h) => !atual || h.fonte === atual);
-  const vazio = atual === "whatsapp" ? (p.whatsapp ? "Nenhum comentário dos grupos sobre este avião nos últimos 120 dias." : "Os comentários dos grupos ainda não estão ligados ao site.") : "Nada registrado nos últimos seis meses.";
+  const vazio = atual === "whatsapp" ? (p.whatsapp ? "Nenhum comentário dos grupos sobre este avião nos últimos 120 dias." : "Não consegui abrir os comentários dos grupos agora.") : "Nada registrado nos últimos seis meses.";
   const origem = (h) => h.fonte === "whatsapp" ? `${BALAO}WhatsApp</b> <span class="suave">grupo ${esc(h.marca)}</span>` : `${FONTE[h.fonte][0]}</b>`;
   return `<aside class="historico"><h5>Histórico</h5>
     <div class="abas"><button data-aba="" aria-pressed="${!atual}">Tudo</button>${tem.map((f) => `<button data-aba="${f}" class="${FONTE[f][1]}" aria-pressed="${atual === f}">${f === "whatsapp" ? BALAO : ""}${FONTE[f][0]}</button>`).join("")}</div>

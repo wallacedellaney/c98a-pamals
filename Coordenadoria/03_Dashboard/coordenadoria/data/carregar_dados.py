@@ -76,35 +76,28 @@ def carregar_tratamentos():
     return _ler_json(str(caminho), caminho.stat().st_mtime) if caminho.exists() else {}
 
 
-# Planilha privada com os comentários dos grupos das bases. O repositório é
-# público, então a conversa nunca passa por ele: o Mac grava na planilha
-# (escritorio-fiscalizacao/ferramentas/grupos_site.py) e o site lê daqui com a
-# conta de serviço, só depois da senha. Vazio = ainda não ligada.
-COMENTARIOS_PLANILHA_ID = ""
-COMENTARIOS_ABA = "Comentarios"
+@st.cache_data(show_spinner=False)
+def _abrir_comentarios(caminho_str, mtime):
+    import json
 
-
-@st.cache_data(ttl=1800, show_spinner=False)
-def _ler_comentarios_da_planilha(planilha_id):
+    from coordenadoria.data import cofre
     from shared import drive_sync
 
     drive_sync.garantir_credencial_arquivo()
-    linhas = drive_sync.ler_linhas(planilha_id, COMENTARIOS_ABA, "A:D")
-    return [dict(zip(("aeronave", "data", "grupo", "texto"), r)) for r in linhas[1:] if len(r) == 4]
+    privada = json.loads(drive_sync.CAMINHO_CREDENCIAIS.read_text(encoding="utf-8"))["private_key"]
+    return cofre.abrir(Path(caminho_str).read_text(encoding="utf-8"), privada)
 
 
 def carregar_comentarios_grupos():
-    """{"itens": [...]} com os comentários por avião. No Mac, o arquivo local
-    (fora do git) serve para ver a tela; no site, vale a planilha. Qualquer
-    falha deixa a ficha sem os comentários, nunca derruba a página."""
-    caminho = DADOS_TRATADOS / "comentarios_grupos.json"
-    if caminho.exists():
-        return _ler_json(str(caminho), caminho.stat().st_mtime)
-    if not COMENTARIOS_PLANILHA_ID:
-        return {}
+    """{"itens": [...]} com os comentários dos grupos por avião. O repositório é
+    público, então eles vêm cifrados e só abrem com a chave da conta de serviço
+    (ver cofre.py). Qualquer falha deixa a ficha sem eles, nunca derruba a página."""
+    local, cifrado = DADOS_TRATADOS / "comentarios_grupos.json", DADOS_TRATADOS / "comentarios_grupos.cifrado"
+    if local.exists():  # só no Mac, para ver a tela; está no .gitignore
+        return _ler_json(str(local), local.stat().st_mtime)
     try:
-        return {"itens": _ler_comentarios_da_planilha(COMENTARIOS_PLANILHA_ID)}
-    except Exception:  # noqa: BLE001 (credencial, rede ou compartilhamento)
+        return _abrir_comentarios(str(cifrado), cifrado.stat().st_mtime)
+    except Exception:  # noqa: BLE001 (arquivo ausente, credencial ou chave trocada)
         return {}
 
 
