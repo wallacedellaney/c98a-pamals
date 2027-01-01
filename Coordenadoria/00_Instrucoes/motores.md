@@ -113,7 +113,17 @@ caso).
 última atualização, botão "Atualizar dados", sem duplicar a navegação
 principal do rodapé) + **4 subabas**:
 
-- **Visão Geral** / **Hélices** (mesma função `_aba_visao_geral`,
+- **Motores** (desde 01/01/2027, pedido do Wallace): separa **nos aviões** de
+  **em oficina ou recolhidos**, porque a lista dos mais críticos misturava os
+  dois. Cálculo em `data/motores_grupos.py`, desenho em
+  `components/motores_grupos.py`, testes em `tests/test_motores_grupos.py`.
+  O motor de cada avião sai de `frota.motor_do_aviao`, a mesma conta da ficha
+  do painel: vale a RAC quando diz que falta motor, e vale `motores_trocados`
+  (ver `painel_frota.md`) enquanto a planilha mostrar o motor antigo. Nos
+  aviões, a ordem é pelas horas disponíveis, não pelo % do TBO (um motor pode
+  passar de 100% com AT de extensão). Em atenção: até 100 h, ou TBO/HSI em até
+  90 dias ou já passado. Todo motor da planilha aparece uma vez só.
+- **Hélices** (`_resumo` e `_tabela_completa`, as mesmas da antiga Visão Geral,
   parametrizada): 5 cards (total, aplicados, em manutenção/outra condição,
   próximos do TBO/HSI, vencidos) coloridos por **faixa de risco** —
   `_faixa_risco(pct_tbo_voada)`: Vencido (vermelho, ≥100%), Atenção

@@ -10,6 +10,10 @@ tabelas completas em expansível, filtros numa linha só. "Previsão" (perdas
 TBO/HSI/PNP, produção) ficou de fora por pedido do Wallace — precisa de
 outras abas da planilha (cenário/produção) ainda não extraídas.
 
+2027-01-01: a aba dos motores passou a separar os que estão nos aviões dos que
+estão em oficina ou recolhidos (data/motores_grupos.py), porque a lista dos mais
+críticos misturava os dois.
+
 2026-09-02: aba "Ordens de Serviço" removida — a fonte parou de ter a aba
 "OS" (erro recorrente desde 2026-08-26), Wallace confirmou remover de vez.
 """
@@ -23,7 +27,10 @@ import streamlit as st
 from shared import horario
 from coordenadoria.components.evolucao import secao_evolucao
 from coordenadoria.components.filtros import filtro_colunas
+from coordenadoria.components.motores_grupos import desenhar
 from coordenadoria.components.paleta import AMBER, CYAN, INK, LINE, PANEL, SECONDARY, STATUS, layout_grafico
+from coordenadoria.data.carregar_dados import carregar_datas_fontes, carregar_tratamentos
+from coordenadoria.data.motores_grupos import separar
 from coordenadoria.utils import atualizar_dados_motores
 
 EVENTOS_TBO_HSI = {"TBO", "TBO*", "HSI"}
@@ -39,10 +46,10 @@ NOMES_SITUACAO = {
     "parcial_tso": "TSO", "totais_tsn": "TSN",
     "pct_tbo_voada": "% TBO voada", "matricula": "Matrícula", "tbo": "TBO",
     "condicao": "Condição", "faixa_risco": "Situação", "numero_doc": "Nº Doc",
-    "data_doc": "Data Doc", "motivo": "Motivo", "tipo": "Tipo", "projeto": "Projeto",
+    "data_doc": "Data Doc", "onde": "Onde está", "motivo": "Motivo", "tipo": "Tipo", "projeto": "Projeto",
     "controle": "Controle", "data_1": "Data 1", "data_2": "Data 2", "recolhimento": "Recolhimento",
 }
-COLUNAS_SITUACAO_PRINCIPAIS = ["sn", "matricula", "om", "faixa_risco", "pct_tbo_voada", "condicao", "tbo", "motivo"]
+COLUNAS_SITUACAO_PRINCIPAIS = ["sn", "onde", "matricula", "om", "faixa_risco", "pct_tbo_voada", "condicao", "tbo", "motivo"]
 COLUNAS_SITUACAO_DETALHE = ["pn", "fabricante", "tipo", "controle", "parcial_tso", "totais_tsn", "numero_doc", "data_doc"]
 
 
@@ -190,10 +197,17 @@ def render(dados):
     situacao = situacao.assign(faixa_risco=situacao["pct_tbo_voada"].apply(_faixa_risco))
 
     aba_geral, aba_diagonal, aba_helice = st.tabs(
-        ["Visão Geral", "Diagonal TBO/HSI", "Hélices"]
+        ["Motores", "Diagonal TBO/HSI", "Hélices"]
     )
     with aba_geral:
-        _aba_visao_geral(situacao, "motor", "motores_sit", historico=dados.get("motores_historico_situacao"))
+        grupos = separar(dados, carregar_tratamentos(), horario.hoje_br())
+        if grupos is None:
+            _resumo(situacao, "motor", "motores_sit")
+        else:
+            desenhar(grupos, carregar_datas_fontes()["datas"].get("motores", ""))
+            no_aviao = {m["sn"]: f"No avião {m['mat']}" for m in grupos["avioes"]}
+            situacao = situacao.assign(onde=situacao["sn"].map(no_aviao).fillna("Em oficina ou recolhido"))
+        _tabela_completa(situacao, "motores_sit", historico=dados.get("motores_historico_situacao"))
     with aba_diagonal:
         _aba_diagonal(
             dados.get("motores_diagonal"), situacao,
@@ -206,10 +220,11 @@ def render(dados):
             st.info("Sem dados de hélice carregados.")
         else:
             helice = helice.assign(faixa_risco=helice["pct_tbo_voada"].apply(_faixa_risco))
-            _aba_visao_geral(helice, "hélice", "motores_hel")
+            _resumo(helice, "hélice", "motores_hel")
+            _tabela_completa(helice, "motores_hel")
 
 
-def _aba_visao_geral(df, rotulo, key_sufixo, historico=None):
+def _resumo(df, rotulo, key_sufixo):
     total = len(df)
     por_condicao = df["condicao"].value_counts()
     aplicados = int(por_condicao.get("APL", 0))
@@ -261,7 +276,9 @@ def _aba_visao_geral(df, rotulo, key_sufixo, historico=None):
                 unsafe_allow_html=True,
             )
 
-    st.markdown("##### Filtros")
+
+def _tabela_completa(df, key_sufixo, historico=None):
+    st.markdown("##### Filtros da tabela completa")
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         oms_f = st.multiselect("OM", sorted(df["om"].dropna().unique(), key=str), key=f"{key_sufixo}_f_om")

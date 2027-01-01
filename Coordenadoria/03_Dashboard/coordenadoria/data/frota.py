@@ -107,7 +107,16 @@ def _eventos(linhas, hoje, parada_ate):
             for (ini, fim), x in sorted(juntos.items())]
 
 
-def _motor(dados, mat, faltas, hoje, trocado=None):
+def motores_trocados(registro):
+    """{avião: troca de motor que a planilha MOTORES C-98 ainda não mostra}."""
+    return {_texto(t.get("aeronave")): t for t in (registro or {}).get("motores_trocados", [])}
+
+
+def pendencias_por_aviao(rac):
+    return {} if _vazia(rac) else {_matricula(m): g.to_dict("records") for m, g in rac.groupby("matricula")}
+
+
+def motor_do_aviao(dados, mat, faltas, hoje, trocado=None):
     meta, situacao, diagonal = (dados.get(k) for k in ("motores_diagonal_meta", "motores_situacao", "motores_diagonal"))
     motor = {"sn": "", "saldo": None, "tso": None, "evento": "", "eventoDia": None, "comentario": "", "trocado": None,
              "falta": any(re.match(r"ENGINE PT6", n) for n in faltas), "faltaHelice": any(n.startswith("PROPELLER ASS") for n in faltas)}
@@ -153,7 +162,7 @@ def _sem_diaria(dias, desde, ultimo):
     return ""
 
 
-def _em_atencao(motor, ocorrencia):
+def em_atencao(motor, ocorrencia):
     return bool(motor["falta"] or re.search(r"\bHSI\b|SEM MOTOR", ocorrencia.upper())
                 or (motor["eventoDia"] is not None and motor["eventoDia"] <= DIAS_MOTOR)
                 or (motor["saldo"] is not None and motor["saldo"] <= HORAS_MOTOR))
@@ -201,10 +210,9 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos
     _, achados = cruzamento.cruzar(dias, resumo, emergencias, hoje)
     abertas = cruzamento.abertas(emergencias)
     tratamentos = _tratamentos(registro)
-    trocados = {_texto(t.get("aeronave")): t for t in (registro or {}).get("motores_trocados", [])}
+    trocados = motores_trocados(registro)
     rac, diagonal = dados.get("rac_pendencias"), dados.get("diagonal")
-    pendencias = {} if _vazia(rac) else {
-        _matricula(m): g.to_dict("records") for m, g in rac.groupby("matricula")}
+    pendencias = pendencias_por_aviao(rac)
 
     siloms = faltas.ler_siloms((dados.get("montagem") or {}).get("siloms"))
     obs_siloms = {s["numero"]: s["obs"] for s in siloms if s["obs"]}
@@ -223,7 +231,7 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos
             "ini": 0, "fim": HORIZONTE if sem_data else min((dpe - hoje).days + 1, HORIZONTE), "semData": sem_data}
         linhas, outra = _diagonal_do_aviao(diagonal, mat, sigla, hoje)
         faltam = pendencias.get(mat, [])
-        motor = _motor(dados, mat, [_texto(p["nomenclatura"]) for p in faltam], hoje, trocados.get(mat))
+        motor = motor_do_aviao(dados, mat, [_texto(p["nomenclatura"]) for p in faltam], hoje, trocados.get(mat))
         meus = [formatar(e) for e in abertas if e["aeronave"] == mat]
         datas, desde = ([], None) if voando else cruzamento.adiamentos(dias, mat, ultimo)
         fatos = [x for x in achados if x["aeronave"] == mat]
@@ -236,7 +244,7 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos
             "mudancas": [_br(d, False) for d in datas] if len(datas) > 1 else [],
             "parada": parada, "eventos": _eventos(linhas, hoje, None if voando else (date.max if sem_data else dpe)),
             "diagonalDe": outra, "semDiagonal": not linhas, "motor": motor,
-            "motorAtencao": not longa and _em_atencao(motor, a["ocorrencia"]),
+            "motorAtencao": not longa and em_atencao(motor, a["ocorrencia"]),
             "naoFecha": not longa and any(x["regra"] in cruzamento.GRAVES for x in fatos),
             "fatos": [{"fato": x["fato"]} for x in fatos if x["regra"] not in ("dpe-adiada", "sem-dpe")],
             "nEmergencias": len(meus), "semTratamento": 0 if longa else sum(not e["tratamento"] for e in meus),
