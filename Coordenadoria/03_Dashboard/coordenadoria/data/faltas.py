@@ -1,6 +1,7 @@
 """O que falta em cada avião, para a ficha do painel: a RAC diz o que falta; a
 planilha de emergências e o SILOMS dizem quem entrega, a DPE e o tratamento.
-Só cálculo. Regra do Wallace (01/01/2027): com tudo atualizado, manda a RAC.
+Só cálculo. Regra do Wallace (01/01/2027): peça da FAB segue a RAC; peça da VEE
+ONE segue a planilha de emergências, que costuma estar mais certa.
 Ver 00_Instrucoes/painel_frota.md.
 """
 
@@ -16,6 +17,7 @@ SITUACOES = ("Providência tomada", "Aguardando solução", "Expedido total", "E
 NAO_ACHEI = "Não achei emergência nem providência para este item. Vale conferir com a base se o pedido foi aberto."
 SO_BAIXA = "A planilha já deu baixa, mas a RAC ainda lista. Uma das duas está desatualizada."
 BAIXA_SEM_SILOMS = "A planilha já deu baixa, mas a emergência segue aberta no SILOMS e a RAC ainda lista."
+SO_PLANILHA = "Está aberta na planilha, mas a RAC não lista. Para peça da VEE ONE vale a planilha."
 
 
 def chave_pn(pn):
@@ -65,7 +67,8 @@ def _rotulo(emgs, hoje):
 
 
 def montar_faltas(mat, pendencias, emergencias, por_numero, siloms, formatar, hoje):
-    """{"rac": [...], "fora": [...]}: itens da RAC, e as emergências abertas do avião que a RAC não lista."""
+    """O que falta ("falta"), o que a RAC ainda lista mas a planilha já baixou, da
+    VEE ONE ("baixadas"), e as demais emergências abertas que a RAC não lista ("fora")."""
     do_aviao, usadas = {}, set()
     for e in emergencias:
         if e["aeronave"] == mat:
@@ -116,11 +119,39 @@ def montar_faltas(mat, pendencias, emergencias, por_numero, siloms, formatar, ho
                     else "" if achada else "Está no SILOMS, mas não na planilha de emergências: falta definir o provedor.")
         usadas.update(e["numero"] for e in emgs)
         rac.append(item(_texto(p["nomenclatura"]), pn, int(p["quantidade_faltante"]), emgs, nota or ("" if emgs else NAO_ACHEI)))
-    fora = [item(e["item"], e["pn"], 0, [e], "" if e["tipo"] == "ANCE" else f"É {e['tipo']}, mas a RAC não lista esta peça.")
-            for lista in do_aviao.values() for e in lista
-            if e["siloms_aberta"] and not e["baixa"] and e["numero"] not in usadas]
-    for lista in (rac, fora):
+    baixadas = [i for i in rac if i["dono"] == "VEE ONE" and i["emgs"][0]["baixa"]]
+    falta, fora = [i for i in rac if i not in baixadas], []
+    for lista in do_aviao.values():
+        for e in lista:
+            if not e["siloms_aberta"] or e["baixa"] or e["numero"] in usadas:
+                continue
+            if e["tipo"] == "ANCE":  # não para o avião; a RAC não lista mesmo
+                fora.append(item(e["item"], e["pn"], 0, [e], ""))
+            elif dono(e["provedor"]) == "VEE ONE":
+                falta.append(item(e["item"], e["pn"], 0, [e], SO_PLANILHA))
+            else:
+                fora.append(item(e["item"], e["pn"], 0, [e], f"É {e['tipo']}, mas a RAC não lista esta peça."))
+    for lista in (falta, baixadas, fora):
         lista.sort(key=lambda i: i["_ordem"])
         for i in lista:
             del i["_ordem"]
-    return {"rac": rac, "fora": fora}
+    return {"falta": falta, "baixadas": baixadas, "fora": fora}
+
+
+def achados_rac(pendencias, emergencias, siloms, unidades, hoje):
+    """Um achado por avião para a página "O que não bate": peças da VEE ONE que
+    a RAC ainda lista e a planilha já baixou."""
+    por_numero, achados = {e["numero"]: e for e in emergencias}, []
+    if pendencias is None or pendencias.empty:
+        return achados
+    for mat, grupo in pendencias.groupby("matricula"):
+        mat = _matricula(mat)
+        baixadas = montar_faltas(mat, grupo.to_dict("records"), emergencias, por_numero, siloms, lambda e: e, hoje)["baixadas"]
+        if baixadas:
+            lista = "; ".join(f"{i['item']} ({i['emgs'][0]['numero']}, {i['rotulo']})" for i in baixadas)
+            n = len(baixadas)
+            achados.append({"regra": "rac-baixada", "titulo": "Na RAC, já com baixa na planilha", "aeronave": mat,
+                            "unidade": unidades.get(mat, ""),
+                            "fato": f"A RAC ainda lista {n} peça{'s' if n > 1 else ''} da VEE ONE que já "
+                                    f"{'têm' if n > 1 else 'tem'} baixa na planilha de emergências: {lista}."})
+    return achados

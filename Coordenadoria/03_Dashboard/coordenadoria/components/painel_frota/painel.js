@@ -80,8 +80,9 @@ function encaixar(raiz, H) {
 
 function sinais(a) {
   const m = a.motor, s = [];
-  const rac = a.falta.rac, baixas = rac.filter((i) => i.emgs[0]?.baixa).length, conta = DONOS.map(([d, nome]) => [rac.filter((i) => i.dono === d).length, d ? nome : "sem provedor"]).filter(([n]) => n);
-  s.push(rac.length ? `${rac.length === 1 ? "falta 1" : `faltam ${rac.length}`}: ${conta.length === 1 ? conta[0][1] : conta.map(([n, nome]) => `${n} ${nome}`).join(", ")}${baixas ? `, ${baixas} já com baixa` : ""}` : a.nEmergencias ? plural(a.nEmergencias, "emergência", "emergências") : "sem emergência");
+  const { falta, baixadas } = a.falta, conta = DONOS.map(([d, nome]) => [falta.filter((i) => i.dono === d).length, d ? nome : "sem provedor"]).filter(([n]) => n);
+  s.push(falta.length ? `${falta.length === 1 ? "falta 1" : `faltam ${falta.length}`}: ${conta.length === 1 ? conta[0][1] : conta.map(([n, nome]) => `${n} ${nome}`).join(", ")}` : a.nEmergencias ? plural(a.nEmergencias, "emergência", "emergências") : "sem emergência");
+  if (baixadas.length) s.push(`${baixadas.length} na RAC já com baixa`);
   if (a.naoFecha) s.push('<span class="tom vermelho">não fecha</span>');
   if (a.motorAtencao) s.push(`<span class="tom ambar">${esc(m.falta ? "falta motor" : m.evento || (m.saldo != null ? `motor com ${num(m.saldo)} h` : "motor em atenção"))}</span>`);
   if (a.semTratamento) s.push(`<span class="tom lilas">${a.semTratamento} sem tratamento</span>`);
@@ -126,11 +127,12 @@ function porDono(lista) {
   }).join("")}</div>`;
 }
 
+// Peça da VEE ONE segue a planilha de emergências; peça da FAB segue a RAC (Wallace, 01/01/2027).
 function oQueFalta(a, p) {
-  const { rac, fora } = a.falta, baixas = rac.filter((i) => i.emgs[0]?.baixa).length;
-  return `<h5>O que falta, pela RAC${p.racDe ? ` de ${esc(p.racDe)}` : ""}</h5>${rac.length
-    ? `${baixas ? `<p class="obs">A RAC lista ${plural(rac.length, "peça", "peças")}; ${baixas} já ${baixas === 1 ? "tem" : "têm"} baixa na planilha de emergências.</p>` : ""}${porDono(rac)}` : "<p>A RAC não lista nada para este avião.</p>"}
-    ${fora.length ? `<h5 class="segundo">Emergências abertas que a RAC não lista</h5>${porDono(fora)}` : ""}`;
+  const { falta, baixadas, fora } = a.falta, n = baixadas.length;
+  return `<h5>O que falta</h5><p class="obs">VEE ONE pela planilha de emergências; FAB pela RAC${p.racDe ? ` de ${esc(p.racDe)}` : ""}.</p>${falta.length ? porDono(falta) : `<p>${fora.some((i) => i.nota) ? "A RAC não lista nada, mas há AIFP ou IPLR da FAB em aberto, logo abaixo." : "Nenhuma peça em falta."}</p>`}
+    ${n ? `<h5 class="segundo">Ainda na RAC, mas já com baixa na planilha</h5><p class="obs">A RAC lista ${n === 1 ? "esta peça" : `estas ${n} peças`} da VEE ONE como falta, mas a planilha de emergências já deu baixa. Não ${n === 1 ? "conta" : "contam"} no que falta.</p><div class="donos"><div class="ardosia">${baixadas.map(peca).join("")}</div></div>` : ""}
+    ${fora.length ? `<h5 class="segundo">Outras emergências abertas, fora da RAC</h5>${porDono(fora)}` : ""}`;
 }
 
 function fichaMotor(a) {

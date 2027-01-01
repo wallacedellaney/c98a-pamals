@@ -30,12 +30,13 @@ Substituiu o Dashboard antigo (totais e gráficos sem clique).
 
 ## O que falta (RAC), por VEE ONE e FAB
 
-Pedido do Wallace (01/01/2027): a RAC é a lista do que falta; com tudo atualizado, ela manda. Cálculo em `data/faltas.py`.
+Regra do Wallace (01/01/2027): **peça da VEE ONE segue a planilha de emergências; peça da FAB segue a RAC.** Cálculo em `data/faltas.py`.
 
 * Cada item da RAC procura a emergência nesta ordem: mesmo avião e PN na planilha; número no SILOMS que acompanha a RAC; mesmo nome com **PN alternado**, só quando há uma única peça com esse nome dos dois lados (a ficha avisa qual é o outro PN).
 * Dono: provedor "VEE ONE" na planilha é VEE ONE; PAMA-SP, PAMA-LS e ATM são FAB; sem emergência na planilha, "Sem provedor definido".
-* Item com baixa na planilha e ainda na RAC continua na lista, com o aviso: normalmente falta encerrar no SILOMS.
-* Emergência aberta que a RAC não lista vai para o bloco de baixo. ANCE ali é normal (não para o avião); AIFP e IPLR levam aviso.
+* Peça da VEE ONE com baixa na planilha e ainda na RAC não conta como falta: vai para "Ainda na RAC, mas já com baixa na planilha" e para a página "O que não bate". Normalmente falta encerrar no SILOMS. Peça da FAB nessa situação continua na falta, com o aviso.
+* AIFP ou IPLR da VEE ONE aberta na planilha conta como falta mesmo que a RAC não liste.
+* As demais emergências abertas que a RAC não lista vão para o bloco de baixo. ANCE ali é normal (não para o avião); AIFP e IPLR levam aviso.
 * Sem nada achado, a ficha diz isso e sugere conferir com a base.
 
 ## Histórico do avião

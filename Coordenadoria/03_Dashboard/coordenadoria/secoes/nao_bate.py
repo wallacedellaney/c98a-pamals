@@ -11,13 +11,13 @@ import streamlit as st
 
 from shared import horario
 from coordenadoria.components.paleta import SECONDARY
-from coordenadoria.data import cruzamento
+from coordenadoria.data import cruzamento, faltas
 from coordenadoria.data.carregar_dados import carregar_emergencias_completas
 
 
 def render(dados):
     st.title("O que não bate")
-    st.caption("Cruzamento da disponibilidade diária mais recente com a planilha de emergências, de todos os provedores.")
+    st.caption("Cruzamento da disponibilidade diária mais recente com a planilha de emergências, de todos os provedores, e com a RAC.")
 
     relatorios, aeronaves = dados["disp_relatorios"], dados["disp_aeronaves"]
     if relatorios.empty or aeronaves.empty:
@@ -33,6 +33,8 @@ def render(dados):
     ultimo = max(d for d in dias if d <= hoje)
     resumo = relatorios[relatorios["data_referencia"].dt.date == ultimo].iloc[-1].to_dict()
     _, achados = cruzamento.cruzar(dias, resumo, emergencias, hoje)
+    achados += faltas.achados_rac(dados.get("rac_pendencias"), emergencias, faltas.ler_siloms(dados["montagem"]["siloms"]),
+                                  {m: a["unidade"] for m, a in dias[ultimo].items()}, hoje)
 
     abertas = cruzamento.abertas(emergencias)
     frota = [e for e in abertas if e["aeronave"] not in cruzamento.MONTAGEM]
