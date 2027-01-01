@@ -13,6 +13,7 @@ from datetime import date, timedelta
 import pandas as pd
 
 from coordenadoria.data import cruzamento
+from coordenadoria.data.historico import montar_historico
 from coordenadoria.data.cruzamento import VOANDO, _data, _matricula, _texto
 
 HORIZONTE = 90
@@ -96,9 +97,9 @@ def _eventos(linhas, hoje, parada_ate):
             for (ini, fim), x in sorted(juntos.items())]
 
 
-def _motor(dados, mat, faltas, hoje):
+def _motor(dados, mat, faltas, hoje, trocado=None):
     meta, situacao, diagonal = (dados.get(k) for k in ("motores_diagonal_meta", "motores_situacao", "motores_diagonal"))
-    motor = {"sn": "", "saldo": None, "tso": None, "evento": "", "eventoDia": None, "comentario": "",
+    motor = {"sn": "", "saldo": None, "tso": None, "evento": "", "eventoDia": None, "comentario": "", "trocado": None,
              "falta": any(re.match(r"ENGINE PT6", n) for n in faltas), "faltaHelice": any(n.startswith("PROPELLER ASS") for n in faltas)}
     if not _vazia(meta):
         for r in meta.to_dict("records"):
@@ -110,7 +111,13 @@ def _motor(dados, mat, faltas, hoje):
             if _matricula(r["matricula"]) == mat and r["condicao"] == "APL":
                 motor |= {"sn": _texto(r["sn"]), "tso": _num(r["parcial_tso"])}
                 break
-    if motor["sn"] and not _vazia(diagonal):
+    if trocado and motor["sn"] == _texto(trocado.get("sn_antigo")):
+        # A planilha de motores ainda não registrou a troca: horas e TBO/HSI dela são do motor que saiu.
+        dia = _data(trocado.get("data"))
+        motor |= {"sn": _texto(trocado.get("sn_novo")), "saldo": None, "tso": None, "trocado": {
+            "antigo": _texto(trocado["sn_antigo"]), "texto": _texto(trocado.get("texto")),
+            "fonte": ", ".join(x for x in (_texto(trocado.get("origem")), _br(dia) if dia else "") if x)}}
+    elif motor["sn"] and not _vazia(diagonal):
         # Até dois meses atrás: TBO ou HSI previsto e ainda não retirado da planilha.
         corte = (hoje.replace(day=1) - timedelta(days=45)).replace(day=1)
         marcos = sorted((date(int(r["ano"]), int(r["mes"]), 1), _texto(r["evento"]).rstrip("*"), _texto(r["comentario"]))
@@ -124,6 +131,16 @@ def _motor(dados, mat, faltas, hoje):
                            for d, ev, _ in marcos if (d - hoje).days < HORIZONTE]
     motor.setdefault("marcos", [])
     return motor
+
+
+def _sem_diaria(dias, desde, ultimo):
+    """Último intervalo de mais de uma semana sem relatório dentro da parada:
+    o avião pode ter voado ali e a diária não mostra."""
+    vistos = sorted(d for d in dias if d and desde <= d <= ultimo)
+    for antes, depois in reversed(list(zip(vistos, vistos[1:]))):
+        if (depois - antes).days > 7:
+            return f"{_br(antes, False)} a {_br(depois, False)}"
+    return ""
 
 
 def _em_atencao(motor, ocorrencia):
@@ -156,7 +173,7 @@ def _semanas(avioes):
     return semanas
 
 
-def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None):
+def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos=None):
     """Dicionário pronto para virar JSON, ou None sem nenhuma diária."""
     aeronaves = dados.get("disp_aeronaves")
     if _vazia(aeronaves):
@@ -174,10 +191,12 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None):
     _, achados = cruzamento.cruzar(dias, resumo, emergencias, hoje)
     abertas = cruzamento.abertas(emergencias)
     tratamentos = _tratamentos(registro)
+    trocados = {_texto(t.get("aeronave")): t for t in (registro or {}).get("motores_trocados", [])}
     rac, diagonal = dados.get("rac_pendencias"), dados.get("diagonal")
     pendencias = {} if _vazia(rac) else {
         _matricula(m): g.to_dict("records") for m, g in rac.groupby("matricula")}
 
+    historico = montar_historico(dias, emergencias, registro, grupos, hoje)
     bases = {}
     for mat, a in dias[ultimo].items():
         sigla = BASES.get(a["unidade"], (a["unidade"], ""))[0]
@@ -188,7 +207,7 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None):
             "ini": 0, "fim": HORIZONTE if sem_data else min((dpe - hoje).days + 1, HORIZONTE), "semData": sem_data}
         linhas, outra = _diagonal_do_aviao(diagonal, mat, sigla, hoje)
         faltas = pendencias.get(mat, [])
-        motor = _motor(dados, mat, [_texto(p["nomenclatura"]) for p in faltas], hoje)
+        motor = _motor(dados, mat, [_texto(p["nomenclatura"]) for p in faltas], hoje, trocados.get(mat))
         meus = sorted((e for e in abertas if e["aeronave"] == mat),
                       key=lambda e: (e["tipo"] == "ANCE", e["prazo"] or date.max, e["numero"]))
         itens = [_emergencia(e, tratamentos, hoje) for e in meus]
@@ -199,6 +218,7 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None):
             "mat": mat, "sit": a["situacao"], "voando": voando, "longa": longa, "ocorrencia": a["ocorrencia"],
             "dpe": _br(dpe) if dpe and not voando else "", "dpeDias": (dpe - hoje).days if dpe and not voando else None,
             "dpeVencida": vencida, "condicao": a["condicao"], "desde": _br(desde) if desde else "",
+            "semDiaria": _sem_diaria(dias, desde, ultimo) if desde else "",
             "mudancas": [_br(d, False) for d in datas] if len(datas) > 1 else [],
             "parada": parada, "eventos": _eventos(linhas, hoje, None if voando else (date.max if sem_data else dpe)),
             "diagonalDe": outra, "semDiagonal": not linhas, "motor": motor,
@@ -207,6 +227,7 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None):
             "fatos": [{"fato": x["fato"]} for x in fatos if x["regra"] not in ("dpe-adiada", "sem-dpe")],
             "emergencias": itens, "semTratamento": 0 if longa else sum(not e["tratamento"] for e in itens),
             "tratamento": list(tratamentos[mat]) if mat in tratamentos else None,
+            "historico": historico.get(mat, []),
             "faltam": [{"pn": _texto(p["pn"]), "item": _texto(p["nomenclatura"]), "qtd": int(p["quantidade_faltante"])} for p in faltas],
         })
     fontes = fontes or {}

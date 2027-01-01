@@ -22,3 +22,6 @@ Coordenadoria/01_Bases_Originais/RAC/Analise critica de emergencias C-98 2026 (G
 # Relatório de estoque SILOMS bruto (repositório público): só a versão filtrada
 # para os PNs da RAC vai para 02_Dados_Tratados/estoque_siloms.xlsx (2026-12-11).
 Coordenadoria/01_Bases_Originais/Estoque_SILOMS/
+
+# Conversa dos grupos do WhatsApp: fora do repositório enquanto ele for público (01/01/2027).
+Coordenadoria/02_Dados_Tratados/comentarios_grupos.json

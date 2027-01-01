@@ -76,6 +76,14 @@ def carregar_tratamentos():
     return _ler_json(str(caminho), caminho.stat().st_mtime) if caminho.exists() else {}
 
 
+def carregar_comentarios_grupos():
+    """Comentários dos grupos das bases, gerados no Mac por
+    escritorio-fiscalizacao/ferramentas/grupos_site.py. O arquivo está no
+    .gitignore enquanto o repositório for público; sem ele, a ficha mostra o resto."""
+    caminho = DADOS_TRATADOS / "comentarios_grupos.json"
+    return _ler_json(str(caminho), caminho.stat().st_mtime) if caminho.exists() else {}
+
+
 def carregar_datas_fontes():
     """Data da última alteração de cada planilha no Drive e o mês da diagonal
     de cada base, para o painel mostrar o quanto cada informação está velha."""

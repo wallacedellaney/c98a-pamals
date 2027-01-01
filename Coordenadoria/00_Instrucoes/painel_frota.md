@@ -22,6 +22,22 @@ Substituiu o Dashboard antigo (totais e gráficos sem clique).
 * **Motor em atenção** = falta motor no RAC, HSI na ocorrência da diária, TBO/HSI previsto em até 90 dias (ou já passado), ou até 100 h disponíveis.
 * **Sem tratamento** = emergência aberta sem nada na coluna da coordenadoria, na da VEE ONE nem no registro abaixo. Não conta a montagem.
 
+## Visual (01/01/2027, 2ª versão, pedido do Wallace)
+
+* Topo com a frota desenhada, cada avião na cor da situação e clicável; uma linha por avião nas bases.
+* Letra **B612** (feita para telas de cabine), só neste painel; carregada do Google Fonts, com a do sistema de reserva.
+* Cada caixa da diagonal diz o que é e de onde vem: amarelo e vermelho = diária; azul claro = diagonal; azul tracejado = diagonal que só informa o mês. O texto vai dentro da caixa, ao lado, ou encurtado (`encaixar` em `painel.js`).
+
+## Histórico do avião
+
+Painel rolável na ficha (`data/historico.py`): mudanças na diária, emergências abertas e atendidas, tratamentos e comentários dos grupos, dos últimos 180 dias.
+Os comentários vêm de `02_Dados_Tratados/comentarios_grupos.json`, gerado no Mac por `escritorio-fiscalizacao/ferramentas/grupos_site.py` (só os grupos "Demandas C-98", sem nome nem telefone; conversa direta nunca entra).
+**Esse arquivo está no `.gitignore` porque o repositório é público.** Só versionar depois que o Wallace tornar o repositório privado.
+
+## Motor trocado que a planilha ainda não mostra
+
+`motores_trocados` no arquivo de tratamento. Vale só enquanto a planilha MOTORES C-98 trouxer o `sn_antigo`; quando ela mudar, o registro deixa de valer sozinho.
+
 ## Tratamento informado na conversa
 
 `01_Bases_Originais/Tratamento/tratamento_emergencias.json`. Um item por emergência

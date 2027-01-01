@@ -1,4 +1,14 @@
 {
-  "como_usar": "Tratamento que o Wallace informa na conversa e que não está na planilha de emergências. Um item por emergência (campo emergencia) ou por aeronave (campo aeronave, sem emergencia). Vale o item de data mais recente. Campos: emergencia ou aeronave, texto, data (AAAA-MM-DD), origem. Não registrar nada dito em reserva.",
-  "itens": []
+  "como_usar": "Tratamento que o Wallace informa na conversa e que não está na planilha de emergências. Um item por emergência (campo emergencia) ou por aeronave (campo aeronave, sem emergencia). Vale o item de data mais recente. Campos: emergencia ou aeronave, texto, data (AAAA-MM-DD), origem. Não registrar nada dito em reserva. Em motores_trocados entra a troca que a planilha MOTORES C-98 ainda não registrou (aeronave, sn_antigo, sn_novo, texto, data, origem); vale só enquanto a planilha mostrar o sn_antigo.",
+  "itens": [],
+  "motores_trocados": [
+    {
+      "aeronave": "2733",
+      "sn_antigo": "PCE-PC0797",
+      "sn_novo": "PCE-PC2042",
+      "texto": "Revisado na Pratt (OVH). Saiu do PAMA-SP para Belém em 04/12/2026, volume 261381003754; a diária de 16 a 18/12 mostra a substituição.",
+      "data": "2027-01-01",
+      "origem": "Previsão de motores do PAMA-SP e diária"
+    }
+  ]
 }

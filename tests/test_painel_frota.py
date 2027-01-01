@@ -138,6 +138,37 @@ class PainelTest(unittest.TestCase):
         self.assertEqual(json.loads(json.dumps(p, allow_nan=False))["diaria"], "04/01/2027")
         self.assertIsNone(f.montar_painel({"disp_aeronaves": pd.DataFrame()}, pd.DataFrame(), {}, HOJE))
 
+    def test_motor_trocado_vale_ate_a_planilha_mudar(self):
+        def motor(sn):
+            base = {"disp_aeronaves": diaria(("2733", "1º ETA", "DI", None, None)), "disp_relatorios": pd.DataFrame(),
+                    "motores_diagonal_meta": pd.DataFrame([{"serial": sn, "anv": 2733.0, "tso": 4327.0, "hr_disp": 99.0}]),
+                    "motores_diagonal": pd.DataFrame([{"serial": sn, "anv": 2733, "ano": 2027, "mes": 1, "evento": "TBO", "comentario": None}])}
+            registro = {"motores_trocados": [{"aeronave": "2733", "sn_antigo": "PC0797", "sn_novo": "PC2042", "texto": "Revisado",
+                                              "data": "2027-01-01", "origem": "PAMA-SP"}]}
+            return aviao(f.montar_painel(base, pd.DataFrame(), registro, HOJE), "2733")
+        novo = motor("PC0797")
+        self.assertEqual((novo["motor"]["sn"], novo["motor"]["trocado"]["antigo"], novo["motorAtencao"]), ("PC2042", "PC0797", False))
+        self.assertEqual((novo["motor"]["evento"], novo["motor"]["marcos"]), ("", []))
+        self.assertIsNone(motor("PC9999")["motor"]["trocado"])
+
+    def test_parada_com_buraco_na_diaria_avisa(self):
+        aer = pd.concat([diaria(("2733", "1º ETA", "IN", "x", None), dia=d) for d in (date(2026, 12, 17), date(2026, 12, 18), HOJE)])
+        a = aviao(f.montar_painel({"disp_aeronaves": aer}, pd.DataFrame(), {}, HOJE), "2733")
+        self.assertEqual((a["desde"], a["semDiaria"]), ("17/12/2026", "18/12 a 04/01"))
+
+    def test_historico_junta_as_fontes_do_mais_novo_para_o_mais_antigo(self):
+        aer = pd.concat([diaria(("2709", "6º ETA", "DI", None, None), dia=date(2026, 12, 16)),
+                         diaria(("2709", "6º ETA", "II", "HSI", pd.Timestamp(2026, 12, 22)), dia=date(2026, 12, 17)),
+                         diaria(("2709", "6º ETA", "II", "HSI", pd.Timestamp(2026, 12, 22)), dia=date(2026, 12, 18))])
+        linha = emg("111111111")
+        linha[9], linha[15] = pd.Timestamp(2026, 12, 20), pd.Timestamp(2026, 12, 28)
+        grupos = {"itens": [{"aeronave": "2709", "data": "2026-12-30", "grupo": "BABR", "texto": "Peça chegou"},
+                            {"aeronave": "2709", "data": "2025-01-01", "grupo": "BABR", "texto": "velho"}]}
+        h = aviao(f.montar_painel({"disp_aeronaves": aer}, pd.DataFrame([linha], columns=range(23)), {}, HOJE, grupos=grupos), "2709")["historico"]
+        self.assertEqual([(i["data"][:5], i["fonte"]) for i in h],
+                         [("30/12", "grupo"), ("28/12", "emergencia"), ("20/12", "emergencia"), ("17/12", "diaria")])
+        self.assertEqual((h[0]["texto"], h[3]["texto"], h[3]["sit"]), ("BABR: Peça chegou", "HSI; DPE 22/12/2026", "II"))
+
     def test_movimentacao_nao_e_inspecao(self):
         for texto in ("RECEBIDO DA EEAR EM 09/04/26", "ANV ACIDENTADA", "RECOLHIDA", "CLA", "0.15", "IS"):
             self.assertIsNone(eh_programado(texto), texto)
