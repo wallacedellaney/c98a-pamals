@@ -264,3 +264,17 @@ regras de DPE adiada e de peça. A tela só mostra o fato, não altera nada.
 **Leitura da DPE (mesma data):** `15/01/27` passou a ser reconhecida, e a data
 sem ano usa o ano mais próximo do relatório (`10/01` em dezembro é do ano
 seguinte).
+
+## Tela "Situação do dia" (01/01/2027, pedido do Wallace)
+
+Mesmo visual do painel da frota: cores, letra B612 e aviões clicáveis, que abrem a ficha no Dashboard (`abrir_ficha`).
+
+* `data/diaria.py` — dados do relatório, mudanças desde o anterior e aviões por unidade. Testes em `tests/test_diaria_tela.py`.
+* `components/diaria/` — tela. Usa a folha de estilo e as peças comuns do painel (`components/painel_frota/painel.css` e `comum.js`); mexer nelas muda as duas telas.
+* **Cor = situação na diária** (DI verde, DO azul claro, II amarelo, IN vermelho, IS/ITR/IT lilás, IP/AD cinza). No painel da frota a cor é a da volta ao voo; por isso o nome da situação vem sempre escrito.
+* **O que mudou** inclui a DPE: além de trocar de situação, entrar ou sair, mostra DPE que mudou, apareceu ou sumiu.
+* Dias até a DPE contam de hoje no último relatório e da data do relatório nos antigos.
+* Clicar no nome da situação ou buscar destaca os aviões e apaga os outros, sem esconder.
+* Os botões Anterior e Próximo mudam o próprio seletor de data, pelo `on_click`.
+
+A aba "Evolução e histórico" não mudou.

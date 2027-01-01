@@ -13,7 +13,7 @@ _componente = st.components.v2.component(
     "coordenadoria_painel_frota",
     html='<div id="painel"></div>',
     css=(_PASTA / "painel.css").read_text(encoding="utf-8"),
-    js=(_PASTA / "painel.js").read_text(encoding="utf-8"),
+    js=(_PASTA / "comum.js").read_text(encoding="utf-8") + (_PASTA / "painel.js").read_text(encoding="utf-8"),
 )
 
 
