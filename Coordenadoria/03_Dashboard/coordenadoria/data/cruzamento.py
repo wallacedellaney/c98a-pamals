@@ -67,7 +67,7 @@ def ler_emergencias(tabela):
         if not _texto(r[0]) or not re.fullmatch(r"\d{6,}", _matricula(r[2])):
             continue
         dpe = _data(r[14])
-        itens.append({"numero": _matricula(r[2]), "item": _texto(r[4]), "aeronave": _matricula(r[6]),
+        itens.append({"numero": _matricula(r[2]), "pn": _texto(r[3]), "item": _texto(r[4]), "situacao": _texto(r[7]), "aeronave": _matricula(r[6]),
                       "tipo": _texto(r[8]), "abertura": _data(r[9]), "prazo": _data(r[13]), "dpe": dpe,
                       "siloms_aberta": "conclu" not in _texto(r[7]).lower(), "baixa": _texto(r[15]),
                       "provedor": _texto(r[22]) or "Sem provedor", "coord": _texto(r[20]), "empresa": _texto(r[21])})

@@ -20,13 +20,23 @@ Substituiu o Dashboard antigo (totais e gráficos sem clique).
 * **Livres na semana** = aviões em linha menos os parados e os em inspeção. Faixa (ex.: 0–3) quando a diagonal só informa o mês. Cinza quando falta diagonal de algum deles. IP, AD e montagem (2726, 2728, 2730, 2734) ficam fora da conta.
 * **Não fecha** = mesmas regras graves da página "O que não bate" (`data/cruzamento.py`).
 * **Motor em atenção** = falta motor no RAC, HSI na ocorrência da diária, TBO/HSI previsto em até 90 dias (ou já passado), ou até 100 h disponíveis.
-* **Sem tratamento** = emergência aberta sem nada na coluna da coordenadoria, na da VEE ONE nem no registro abaixo. Não conta a montagem.
+* **Sem tratamento** = emergência aberta sem nada na coluna da coordenadoria, na da VEE ONE, em nota da coordenação no SILOMS (TCTR) nem no registro abaixo, e que o SILOMS não dá como expedida. Não conta a montagem. Observação do SILOMS que só diz quem pediu ("ATD ANV 2740 SOL...") aparece na ficha, mas não é tratamento.
 
 ## Visual (01/01/2027, 2ª versão, pedido do Wallace)
 
 * Topo com a frota desenhada, cada avião na cor da situação e clicável; uma linha por avião nas bases.
 * Letra **B612** (feita para telas de cabine), só neste painel; carregada do Google Fonts, com a do sistema de reserva.
 * Cada caixa da diagonal diz o que é e de onde vem: amarelo e vermelho = diária; azul claro = diagonal; azul tracejado = diagonal que só informa o mês. O texto vai dentro da caixa, ao lado, ou encurtado (`encaixar` em `painel.js`).
+
+## O que falta (RAC), por VEE ONE e FAB
+
+Pedido do Wallace (01/01/2027): a RAC é a lista do que falta; com tudo atualizado, ela manda. Cálculo em `data/faltas.py`.
+
+* Cada item da RAC procura a emergência nesta ordem: mesmo avião e PN na planilha; número no SILOMS que acompanha a RAC; mesmo nome com **PN alternado**, só quando há uma única peça com esse nome dos dois lados (a ficha avisa qual é o outro PN).
+* Dono: provedor "VEE ONE" na planilha é VEE ONE; PAMA-SP, PAMA-LS e ATM são FAB; sem emergência na planilha, "Sem provedor definido".
+* Item com baixa na planilha e ainda na RAC continua na lista, com o aviso: normalmente falta encerrar no SILOMS.
+* Emergência aberta que a RAC não lista vai para o bloco de baixo. ANCE ali é normal (não para o avião); AIFP e IPLR levam aviso.
+* Sem nada achado, a ficha diz isso e sugere conferir com a base.
 
 ## Histórico do avião
 

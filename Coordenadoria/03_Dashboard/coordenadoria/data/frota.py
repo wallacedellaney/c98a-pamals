@@ -12,7 +12,7 @@ from datetime import date, timedelta
 
 import pandas as pd
 
-from coordenadoria.data import cruzamento
+from coordenadoria.data import cruzamento, faltas
 from coordenadoria.data.historico import montar_historico
 from coordenadoria.data.cruzamento import VOANDO, _data, _matricula, _texto
 
@@ -59,17 +59,27 @@ def _tratamentos(registro):
     return por_chave
 
 
-def _emergencia(e, tratamentos, hoje):
+def _emergencia(e, tratamentos, obs_siloms, hoje):
+    situacao = faltas.situacao_completa(e["situacao"])
+    obs = e.get("obs") or obs_siloms.get(e["numero"], "")
     if e["numero"] in tratamentos:
         texto, fonte = tratamentos[e["numero"]]
     elif e["coord"]:
-        texto, fonte = ultima_nota(e["coord"]), "Planilha"
+        texto, fonte = ultima_nota(e["coord"]), "planilha"
+    elif e["empresa"]:
+        texto, fonte = e["empresa"], "VEE ONE"
+    elif "TCTR" in obs.upper():  # nota da coordenação; o resto das observações só diz quem pediu
+        texto, fonte = obs, "SILOMS"
+    elif situacao.startswith("Expedido"):
+        texto, fonte = f"{situacao}, sem outra informação", "SILOMS"
     else:
-        texto, fonte = e["empresa"], "VEE ONE" if e["empresa"] else ""
-    return {"numero": e["numero"], "item": e["item"], "tipo": e["tipo"], "provedor": e["provedor"],
+        texto, fonte = "", ""
+    baixa = _data(e["baixa"])
+    return {"numero": e["numero"], "tipo": e["tipo"], "provedor": e["provedor"], "situacao": situacao,
+            "abertura": _br(e["abertura"]) if e.get("abertura") else "", "baixa": _br(baixa) if baixa else e["baixa"],
             "prazo": _br(e["prazo"]) if e["prazo"] else "", "vencida": bool(e["prazo"] and e["prazo"] < hoje),
             "dpe": _br(e["dpe"]) if e["dpe"] else "", "tratamento": texto, "fonte": fonte,
-            "coord": e["coord"], "empresa": e["empresa"]}
+            "coord": e["coord"], "empresa": e["empresa"], "obs": obs}
 
 
 def _diagonal_do_aviao(diagonal, mat, sigla, hoje):
@@ -196,6 +206,12 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos
     pendencias = {} if _vazia(rac) else {
         _matricula(m): g.to_dict("records") for m, g in rac.groupby("matricula")}
 
+    siloms = faltas.ler_siloms((dados.get("montagem") or {}).get("siloms"))
+    obs_siloms = {s["numero"]: s["obs"] for s in siloms if s["obs"]}
+    por_numero = {e["numero"]: e for e in emergencias}
+
+    def formatar(e):
+        return _emergencia(e, tratamentos, obs_siloms, hoje)
     historico = montar_historico(dias, emergencias, registro, grupos, hoje)
     bases = {}
     for mat, a in dias[ultimo].items():
@@ -206,11 +222,9 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos
         parada = None if voando else {
             "ini": 0, "fim": HORIZONTE if sem_data else min((dpe - hoje).days + 1, HORIZONTE), "semData": sem_data}
         linhas, outra = _diagonal_do_aviao(diagonal, mat, sigla, hoje)
-        faltas = pendencias.get(mat, [])
-        motor = _motor(dados, mat, [_texto(p["nomenclatura"]) for p in faltas], hoje, trocados.get(mat))
-        meus = sorted((e for e in abertas if e["aeronave"] == mat),
-                      key=lambda e: (e["tipo"] == "ANCE", e["prazo"] or date.max, e["numero"]))
-        itens = [_emergencia(e, tratamentos, hoje) for e in meus]
+        faltam = pendencias.get(mat, [])
+        motor = _motor(dados, mat, [_texto(p["nomenclatura"]) for p in faltam], hoje, trocados.get(mat))
+        meus = [formatar(e) for e in abertas if e["aeronave"] == mat]
         datas, desde = ([], None) if voando else cruzamento.adiamentos(dias, mat, ultimo)
         fatos = [x for x in achados if x["aeronave"] == mat]
         longa = a["situacao"] in LONGAS or mat in cruzamento.MONTAGEM
@@ -225,10 +239,10 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos
             "motorAtencao": not longa and _em_atencao(motor, a["ocorrencia"]),
             "naoFecha": not longa and any(x["regra"] in cruzamento.GRAVES for x in fatos),
             "fatos": [{"fato": x["fato"]} for x in fatos if x["regra"] not in ("dpe-adiada", "sem-dpe")],
-            "emergencias": itens, "semTratamento": 0 if longa else sum(not e["tratamento"] for e in itens),
+            "nEmergencias": len(meus), "semTratamento": 0 if longa else sum(not e["tratamento"] for e in meus),
             "tratamento": list(tratamentos[mat]) if mat in tratamentos else None,
             "historico": historico.get(mat, []),
-            "faltam": [{"pn": _texto(p["pn"]), "item": _texto(p["nomenclatura"]), "qtd": int(p["quantidade_faltante"])} for p in faltas],
+            "falta": faltas.montar_faltas(mat, faltam, emergencias, por_numero, siloms, formatar, hoje),
         })
     fontes = fontes or {}
     datas = fontes.get("datas", {})
@@ -248,6 +262,6 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos
     return {"hoje": _br(hoje), "diaria": _br(ultimo), "horizonte": HORIZONTE, "meses": meses, "bases": saida,
             "resumo": {"disponiveis": _num(resumo.get("disponiveis_hoje")), "montadas": _num(resumo.get("montadas_hoje")),
                        "esforco": _num(resumo.get("esforco_percentual"))},
-            "motoresDe": datas.get("motores", ""),
+            "motoresDe": datas.get("motores", ""), "racDe": datas.get("rac", ""),
             "fontes": [f"Diária de {_br(ultimo)}"] + [f"{nome} de {datas[chave]}" for chave, nome in (
                 ("emergencias", "Emergências"), ("rac", "RAC"), ("motores", "Motores")) if chave in datas]}

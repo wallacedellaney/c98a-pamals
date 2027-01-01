@@ -80,7 +80,8 @@ function encaixar(raiz, H) {
 
 function sinais(a) {
   const m = a.motor, s = [];
-  s.push(a.emergencias.length ? plural(a.emergencias.length, "emergência", "emergências") : a.faltam.length ? plural(a.faltam.length, "PN faltando", "PNs faltando") : "sem emergência");
+  const rac = a.falta.rac, baixas = rac.filter((i) => i.emgs[0]?.baixa).length, conta = DONOS.map(([d, nome]) => [rac.filter((i) => i.dono === d).length, d ? nome : "sem provedor"]).filter(([n]) => n);
+  s.push(rac.length ? `${rac.length === 1 ? "falta 1" : `faltam ${rac.length}`}: ${conta.length === 1 ? conta[0][1] : conta.map(([n, nome]) => `${n} ${nome}`).join(", ")}${baixas ? `, ${baixas} já com baixa` : ""}` : a.nEmergencias ? plural(a.nEmergencias, "emergência", "emergências") : "sem emergência");
   if (a.naoFecha) s.push('<span class="tom vermelho">não fecha</span>');
   if (a.motorAtencao) s.push(`<span class="tom ambar">${esc(m.falta ? "falta motor" : m.evento || (m.saldo != null ? `motor com ${num(m.saldo)} h` : "motor em atenção"))}</span>`);
   if (a.semTratamento) s.push(`<span class="tom lilas">${a.semTratamento} sem tratamento</span>`);
@@ -104,11 +105,32 @@ function base(b, p, e, apaga) {
     <p class="nota">${esc(notas.join(". "))}${notas.length ? "." : ""}</p></section>`;
 }
 
-function linhaEmergencia(e) {
-  const tudo = [["Coordenadoria", e.coord], ["VEE ONE", e.empresa]].filter(([, t]) => t && t !== e.tratamento);
-  return `<tr><td>${esc(e.item)}<br><small>${esc(e.numero)}</small></td><td>${esc(e.tipo)}</td><td>${esc(e.provedor)}</td><td class="${e.vencida ? "vencida" : ""}">${esc(e.prazo) || "—"}</td><td>${esc(e.dpe) || "sem data"}</td>
-    <td>${e.tratamento ? `${esc(e.tratamento)}${e.fonte && e.fonte !== "Planilha" ? ` <span class="suave">(${esc(e.fonte)})</span>` : ""}` : '<span class="falta">Sem tratamento registrado</span>'}
-    ${tudo.length ? `<details><summary>Ver tudo</summary>${tudo.map(([q, t]) => `<p><span class="suave">${q}:</span> ${esc(t)}</p>`).join("")}</details>` : ""}</td></tr>`;
+// O corpo que abre ao clicar na peça: quem entrega, datas, DPE da empresa e tratamento, ou o aviso de que nada foi achado.
+function detalhe(i) {
+  const campo = (rotulo, valor) => valor ? `<div><dt>${rotulo}</dt><dd>${valor}</dd></div>` : "";
+  return `${i.nota ? `<p class="obs">${esc(i.nota)}</p>` : ""}${i.emgs.map((e) => {
+    const textos = [["Coordenadoria", e.coord], ["VEE ONE", e.empresa], ["SILOMS", e.obs]].filter(([, t]) => t && t !== e.tratamento);
+    return `<dl class="campos">${campo("Emergência", esc(e.numero))}${campo("Tipo", esc(e.tipo))}${campo("Provedor", esc(e.provedor) || "não informado")}${campo("Situação no SILOMS", esc(e.situacao))}${campo("Aberta em", esc(e.abertura))}${campo("Prazo", e.prazo ? `<span class="${e.vencida && !e.baixa ? "vencida" : ""}">${esc(e.prazo)}</span>` : "")}${campo(e.provedor === "VEE ONE" ? "DPE da empresa" : "DPE", esc(e.dpe) || "não informada")}${campo("Baixa na planilha", esc(e.baixa))}</dl>
+      <p>${e.tratamento ? `<b>Tratamento:</b> ${esc(e.tratamento)}${e.fonte ? ` <span class="suave">(${esc(e.fonte)})</span>` : ""}` : '<b class="falta">Sem tratamento registrado.</b>'}</p>${textos.length ? `<details><summary>Ver tudo que foi escrito</summary>${textos.map(([q, t]) => `<p><span class="suave">${q}:</span> ${esc(t)}</p>`).join("")}</details>` : ""}`;
+  }).join("")}`;
+}
+
+const peca = (i) => `<details class="peca"><summary><span><b>${esc(i.item)}</b><small>${esc(i.pn)}${i.qtd > 1 ? `, ${i.qtd} un.` : ""}</small></span><span class="tom ${i.cor}">${esc(i.rotulo)}</span></summary><div>${detalhe(i)}</div></details>`;
+
+const DONOS = [["VEE ONE", "VEE ONE", "ciano"], ["FAB", "FAB", "ambar"], ["", "Sem provedor definido", "lilas"]];
+
+function porDono(lista) {
+  return `<div class="donos">${DONOS.map(([dono, nome, c]) => {
+    const l = lista.filter((i) => i.dono === dono), baixas = l.filter((i) => i.emgs[0]?.baixa).length;
+    return l.length ? `<div class="${c}"><h6><b class="tom">${l.length}</b> ${nome}${baixas ? ` <span class="suave">${baixas === l.length ? "todas já com baixa" : `${baixas} já com baixa`}</span>` : ""}</h6>${l.slice(0, 10).map(peca).join("")}${l.length > 10 ? `<details class="mais"><summary>Ver mais ${l.length - 10}</summary>${l.slice(10).map(peca).join("")}</details>` : ""}</div>` : "";
+  }).join("")}</div>`;
+}
+
+function oQueFalta(a, p) {
+  const { rac, fora } = a.falta, baixas = rac.filter((i) => i.emgs[0]?.baixa).length;
+  return `<h5>O que falta, pela RAC${p.racDe ? ` de ${esc(p.racDe)}` : ""}</h5>${rac.length
+    ? `${baixas ? `<p class="obs">A RAC lista ${plural(rac.length, "peça", "peças")}; ${baixas} já ${baixas === 1 ? "tem" : "têm"} baixa na planilha de emergências.</p>` : ""}${porDono(rac)}` : "<p>A RAC não lista nada para este avião.</p>"}
+    ${fora.length ? `<h5 class="segundo">Emergências abertas que a RAC não lista</h5>${porDono(fora)}` : ""}`;
 }
 
 function fichaMotor(a) {
@@ -130,9 +152,7 @@ function historico(a, aba) {
 }
 
 function ficha(a, p, aba) {
-  const m = a.motor, es = a.emergencias, parado = a.desde ? `parado desde ${a.desde}${a.semDiaria ? ` pela diária, que não saiu de ${a.semDiaria}` : ""}` : "";
-  const tabela = (lista) => `<div class="rolagem"><table><thead><tr><th>Peça</th><th>Tipo</th><th>Provedor</th><th>Prazo</th><th>DPE</th><th>Tratamento</th></tr></thead><tbody>${lista.map(linhaEmergencia).join("")}</tbody></table></div>`;
-  const falta = (x) => `<li>${esc(x.item)} <span class="suave">${esc(x.pn)}${x.qtd > 1 ? `, ${x.qtd} un.` : ""}</span></li>`;
+  const m = a.motor, parado = a.desde ? `parado desde ${a.desde}${a.semDiaria ? ` pela diária, que não saiu de ${a.semDiaria}` : ""}` : "";
   return `<section class="ficha ${cor(a)}" aria-label="Ficha do FAB ${esc(a.mat)}">
     <div class="topo"><h4>FAB ${esc(a.mat)}</h4><b>${esc(SITUACAO[a.sit] ?? a.sit)}</b><span>${esc(quando(a))}</span><span class="suave">${esc(parado)}</span><button class="acao fechar" data-fechar>Fechar</button></div>
     ${a.ocorrencia ? `<p>${esc(a.ocorrencia)}${!a.dpe && a.condicao ? `. <span class="suave">DPE: ${esc(a.condicao)}</span>` : ""}</p>` : ""}
@@ -140,9 +160,8 @@ function ficha(a, p, aba) {
     ${a.fatos.map((f) => `<p class="fato">${esc(f.fato)}</p>`).join("")}
     ${a.mudancas.length ? `<p class="suave">A DPE mudou ${plural(a.mudancas.length - 1, "vez", "vezes")}: ${esc(a.mudancas.join(", "))}</p>` : ""}
     <div class="corpo"><div><div class="colunas"><div><h5>Motor</h5>${fichaMotor(a)}${m.faltaHelice ? "<br><b>Falta hélice</b>, segundo o RAC." : ""}${p.motoresDe && !m.trocado ? `<br><span class="suave">planilha de ${esc(p.motoresDe)}</span>` : ""}${m.comentario ? `<details><summary>Comentário da planilha</summary><p>${esc(m.comentario)}</p></details>` : ""}</div>
-      <div><h5>Inspeções nos próximos ${p.horizonte} dias</h5>${a.eventos.length ? `<ul>${a.eventos.map((e) => `<li>${esc(e.quando)}${e.mensal ? " (só o mês)" : ""}: ${esc(e.motivo)}</li>`).join("")}</ul>` : a.parada && a.parada.semData ? "Parado sem data; a diagonal volta a valer depois da DPE." : a.semDiagonal ? "Nenhuma lançada na diagonal." : "Nenhuma nesse período."}${a.diagonalDe ? `<p class="suave">diagonal de ${esc(a.diagonalDe)}</p>` : ""}</div>
-      <div><h5>Peças que faltam no RAC</h5>${a.faltam.length ? `<ul>${a.faltam.slice(0, 8).map(falta).join("")}</ul>${a.faltam.length > 8 ? `<details><summary>Ver mais ${a.faltam.length - 8}</summary><ul>${a.faltam.slice(8).map(falta).join("")}</ul></details>` : ""}` : "Nenhuma."}</div></div>
-    <h5>${es.length ? plural(es.length, "emergência aberta", "emergências abertas") : "Nenhuma emergência aberta"}</h5>${es.length ? tabela(es.slice(0, 10)) : ""}${es.length > 10 ? `<details><summary>Ver mais ${es.length - 10}</summary>${tabela(es.slice(10))}</details>` : ""}
+      <div><h5>Inspeções nos próximos ${p.horizonte} dias</h5>${a.eventos.length ? `<ul>${a.eventos.map((e) => `<li>${esc(e.quando)}${e.mensal ? " (só o mês)" : ""}: ${esc(e.motivo)}</li>`).join("")}</ul>` : a.parada && a.parada.semData ? "Parado sem data; a diagonal volta a valer depois da DPE." : a.semDiagonal ? "Nenhuma lançada na diagonal." : "Nenhuma nesse período."}${a.diagonalDe ? `<p class="suave">diagonal de ${esc(a.diagonalDe)}</p>` : ""}</div></div>
+    ${oQueFalta(a, p)}
     <div class="acoes"><button class="acao" data-ir="Disponibilidade Diária">Histórico na diária</button><button class="acao" data-ir="RAC">RAC</button><button class="acao" data-ir="Diagonal de Manutenção">Diagonal completa</button><button class="acao" data-ir="Motores">Motores</button></div></div>${historico(a, aba)}</div></section>`;
 }
 
@@ -165,7 +184,7 @@ export default function (component) {
       <p class="fontes">${esc(p.fontes.join(", "))}.</p><div class="so-leitor" aria-live="polite"></div>`;
     encaixar(raiz, p.horizonte);
     if (foco) raiz.querySelector(foco)?.focus({ preventScroll: true });
-    if (rolar) raiz.querySelector('.linha[aria-pressed="true"]')?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    if (rolar) raiz.querySelector('.linha[aria-pressed="true"]')?.scrollIntoView({ block: "start" });
   }
 
   raiz.onclick = (ev) => {
@@ -174,7 +193,11 @@ export default function (component) {
     const d = alvo.dataset;
     if (d.ir) return setTriggerValue("ir", { pagina: d.ir, mat: e.sel });
     if ("fechar" in d) { const m = e.sel; e.sel = null; return desenhar(`.linha[data-mat="${CSS.escape(m)}"]`); }
-    if ("aba" in d) { e.aba = d.aba; return desenhar(`[data-aba="${d.aba}"]`); }
+    if ("aba" in d) {  // troca só o histórico, para não fechar as peças abertas
+      e.aba = d.aba;
+      raiz.querySelector(".historico").outerHTML = historico(avioes.find((a) => a.mat === e.sel), e.aba);
+      return raiz.querySelector(`[data-aba="${d.aba}"]`).focus({ preventScroll: true });
+    }
     if (d.num) { e.filtro = e.filtro === +d.num ? null : +d.num; return desenhar(`[data-num="${d.num}"]`); }
     e.sel = e.sel === d.mat ? null : d.mat;
     desenhar(`.linha[data-mat="${CSS.escape(d.mat)}"]`, e.sel && d.onde === "t");

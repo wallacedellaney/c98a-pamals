@@ -51,6 +51,66 @@ def aviao(p, mat):
     return next(a for b in p["bases"] for a in b["avioes"] if a["mat"] == mat)
 
 
+def emergencias(a):
+    return {e["numero"]: e for i in a["falta"]["rac"] + a["falta"]["fora"] for e in i["emgs"]}
+
+
+class FaltaTest(unittest.TestCase):
+    """A RAC diz o que falta; a planilha e o SILOMS dizem quem entrega e como está."""
+
+    def falta(self, rac, linhas=(), siloms=()):
+        dados = {"disp_aeronaves": diaria(("2709", "6º ETA", "II", "HSI", pd.Timestamp(2027, 1, 8))), "disp_relatorios": pd.DataFrame(),
+                 "rac_pendencias": pd.DataFrame([{"matricula": "2709", "unidade": "6º ETA", "pn": pn, "nomenclatura": pn, "quantidade_faltante": 1}
+                                                 for pn in rac], columns=["matricula", "unidade", "pn", "nomenclatura", "quantidade_faltante"]),
+                 "montagem": {"siloms": pd.DataFrame(list(siloms))}}
+        a = aviao(f.montar_painel(dados, pd.DataFrame(list(linhas), columns=range(23)), {}, HOJE), "2709")
+        return {i["pn"]: i for i in a["falta"]["rac"]}, {i["pn"]: i for i in a["falta"]["fora"]}, a
+
+    def linha(self, numero, pn, situacao="Providência tom", baixa=None, **extra):
+        r = emg(numero, **extra)
+        r[3], r[7], r[15] = pn, situacao, baixa
+        return r
+
+    def test_separa_vee_one_fab_e_sem_emergencia(self):
+        rac, fora, _ = self.falta(["AN960-416", "303 4792", "3044000"], [
+            self.linha("111111111", "3034792", dpe=pd.Timestamp(2027, 1, 20)), self.linha("222222222", "3044000", provedor="PAMA-SP"),
+            self.linha("333333333", "9910", tipo="ANCE"), self.linha("444444444", "7777")])
+        self.assertEqual([(rac[k]["dono"], rac[k]["rotulo"]) for k in ("303 4792", "3044000", "AN960-416")],
+                         [("VEE ONE", "DPE 20/01"), ("FAB", "sem data"), ("", "sem emergência")])
+        self.assertIn("Não achei", rac["AN960-416"]["nota"])
+        self.assertEqual((fora["9910"]["nota"], "RAC não lista" in fora["7777"]["nota"]), ("", True))
+
+    def test_baixa_na_planilha_e_ainda_na_rac(self):
+        rac, _, _ = self.falta(["A1", "B2"], [
+            self.linha("111111111", "A1", baixa=pd.Timestamp(2026, 12, 29)),
+            self.linha("222222222", "B2", situacao="Emg concluída", baixa=pd.Timestamp(2025, 1, 10))])
+        self.assertEqual((rac["A1"]["rotulo"], rac["A1"]["dono"], "segue aberta no SILOMS" in rac["A1"]["nota"]), ("baixa em 29/12", "VEE ONE", True))
+        self.assertEqual(rac["B2"]["rotulo"], "sem emergência")
+
+    def test_pn_alternado_acha_pelo_nome_so_sem_duvida(self):
+        def com_nome(pares, linhas):
+            dados = {"disp_aeronaves": diaria(("2709", "6º ETA", "II", "HSI", pd.Timestamp(2027, 1, 8))), "disp_relatorios": pd.DataFrame(),
+                     "rac_pendencias": pd.DataFrame([{"matricula": "2709", "unidade": "", "pn": pn, "nomenclatura": n, "quantidade_faltante": 1} for pn, n in pares])}
+            return aviao(f.montar_painel(dados, pd.DataFrame(linhas, columns=range(23)), {}, HOJE), "2709")["falta"]
+        fcu = self.linha("111111111", "3244809-1", item="FUEL CONTROL,MAIN,TU")
+        rac = com_nome([("3122678-04", "FUEL CONTROL UNIT")], [fcu])
+        self.assertEqual((rac["rac"][0]["dono"], "3244809-1" in rac["rac"][0]["nota"], rac["fora"]), ("VEE ONE", True, []))
+        parafusos = [self.linha("111111111", "P1", item="BOLT,MACHINE"), self.linha("222222222", "P2", item="BOLT,MACHINE")]
+        self.assertEqual(com_nome([("P9", "BOLT,MACHINE")], parafusos)["rac"][0]["rotulo"], "sem emergência")
+
+    def test_acha_pelo_siloms(self):
+        s = {"matricula": "2709", "nomenclatura": "X", "categoria": "C", "tipo_emergencia": "AIFP", "data_emergencia": pd.Timestamp(2026, 6, 30)}
+        rac, _, _ = self.falta(["A1", "B2"], [self.linha("111111111", "OUTRO", mat="2732", provedor="PAMA-LS")], [
+            s | {"pn": "A1", "emergencia": "111111111", "situacao_emergencia": "Providência tomada", "observacao": None},
+            s | {"pn": "B2", "emergencia": "999999999", "situacao_emergencia": "Expedido total", "observacao": "TCTR em cotação"}])
+        self.assertEqual((rac["A1"]["dono"], rac["A1"]["nota"]), ("FAB", "Na planilha, esta emergência está no FAB 2732."))
+        self.assertEqual((rac["B2"]["dono"], rac["B2"]["rotulo"], rac["B2"]["emgs"][0]["tratamento"]), ("", "expedido", "TCTR em cotação"))
+
+    def test_expedido_no_siloms_nao_conta_como_sem_tratamento(self):
+        _, _, a = self.falta([], [self.linha("111111111", "A1", situacao="Expedido total"), self.linha("222222222", "B2")])
+        self.assertEqual((a["nEmergencias"], a["semTratamento"]), (2, 1))
+
+
 class PainelTest(unittest.TestCase):
     def test_agrupa_por_base_e_poe_parada_longa_no_fim(self):
         p = painel([("2704", "PAMA-LS", "DO", None, None), ("2726", "PAMA-LS", "IS", "88 AIFP", None),
@@ -105,12 +165,12 @@ class PainelTest(unittest.TestCase):
         aer = diaria(("2709", "6º ETA", "II", "HSI", pd.Timestamp(2027, 1, 8)))
         tabela = pd.DataFrame(linhas, columns=range(23))
         base = {"disp_aeronaves": aer, "disp_relatorios": pd.DataFrame()}
-        es = {e["numero"]: e for e in aviao(f.montar_painel(base, tabela, {}, HOJE), "2709")["emergencias"]}
+        es = emergencias(aviao(f.montar_painel(base, tabela, {}, HOJE), "2709"))
         self.assertEqual(es["111111111"]["tratamento"], "Entrega na BABR em 06/01/2027. Wallace 31/12/26.")
         self.assertEqual(es["222222222"]["fonte"], "VEE ONE")
         self.assertEqual(es["333333333"]["tratamento"], "")
         registro = {"itens": [{"emergencia": "333333333", "texto": "Motor em OS no PAMA-SP", "data": "2027-01-04", "origem": "Wallace"}]}
-        e = next(e for e in aviao(f.montar_painel(base, tabela, registro, HOJE), "2709")["emergencias"] if e["numero"] == "333333333")
+        e = emergencias(aviao(f.montar_painel(base, tabela, registro, HOJE), "2709"))["333333333"]
         self.assertEqual((e["tratamento"], e["fonte"]), ("Motor em OS no PAMA-SP", "Wallace, 04/01/2027"))
 
     def test_data_no_meio_da_frase_nao_e_assinatura(self):
