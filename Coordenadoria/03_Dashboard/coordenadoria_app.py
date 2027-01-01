@@ -1,6 +1,6 @@
 """
-Entrada da área Coordenadoria — 3 partes navegáveis por botões na parte de
-baixo da tela: Dashboard, RAC, Previsão Mensal.
+Entrada da área Coordenadoria — páginas navegáveis pelo menu no topo da tela
+(ver PAGINAS).
 
 Identidade visual "Torre de Controle" — igual ao Contrato 005, ver
 Contrato 005/Dashboard/00_Instrucoes/00_BRAND/identidade_visual.md.
@@ -29,6 +29,21 @@ PAGINAS = {
     "Previsão Mensal": previsao_mensal,
     "Rotina": rotina,
 }
+
+
+def _menu():
+    """Menu no topo de todas as telas (pedido do Wallace em 01/01/2027; antes
+    ficava no fim da página). Os botões quebram linha conforme a largura, então
+    nenhum nome é cortado e no celular eles não viram uma coluna só."""
+    with st.container(horizontal=True, key="coord_menu"):
+        for nome in PAGINAS:
+            ativo = nome == st.session_state["coord_pagina"]
+            if st.button(nome, key=f"coord_nav_{nome}", type="primary" if ativo else "secondary"):
+                st.session_state["coord_pagina"] = nome
+                st.session_state["rac_aeronave_selecionada"] = None
+                st.session_state["rac_montagem_selecionada"] = None
+                st.session_state["venc_area"] = None
+                st.rerun()
 
 
 def render(ao_voltar=None):
@@ -79,10 +94,10 @@ h1 {{
     letter-spacing: 0.06em;
     color: {SECONDARY} !important;
 }}
-.c98-nav {{
-    margin-top: 2rem;
-    padding-top: 0.8rem;
-    border-top: 1px solid {LINE};
+.st-key-coord_menu {{
+    gap: 0.5rem;
+    padding-bottom: 0.9rem;
+    border-bottom: 1px solid {LINE};
 }}
 .coord-card {{
     background: {PANEL};
@@ -121,23 +136,10 @@ h1 {{
                 atualizar_dados_rac()
             st.rerun()
 
+    _menu()
     PAGINAS[st.session_state["coord_pagina"]].render(dados)
 
-    st.markdown('<div class="c98-nav"></div>', unsafe_allow_html=True)
-    # Duas fileiras: com 9 páginas numa só, os nomes ficavam cortados.
-    por_fileira = (len(PAGINAS) + 1) // 2
-    nav_cols = [*st.columns(por_fileira), *st.columns(por_fileira)]
-    for col, nome in zip(nav_cols, PAGINAS):
-        with col:
-            ativo = nome == st.session_state["coord_pagina"]
-            if st.button(nome, key=f"coord_nav_{nome}", width="stretch",
-                         type="primary" if ativo else "secondary"):
-                st.session_state["coord_pagina"] = nome
-                st.session_state["rac_aeronave_selecionada"] = None
-                st.session_state["rac_montagem_selecionada"] = None
-                st.session_state["venc_area"] = None
-                st.rerun()
-
+    st.divider()
     st.caption(f"Dados atualizados em {horario.fromtimestamp_br(dados['atualizado_em']).strftime('%d/%m/%Y %H:%M')}")
 
     secao_fontes_dados(dados)

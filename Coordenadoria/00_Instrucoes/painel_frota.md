@@ -28,6 +28,8 @@ Substituiu o Dashboard antigo (totais e gráficos sem clique).
 * Letra **B612** (feita para telas de cabine), só neste painel; carregada do Google Fonts, com a do sistema de reserva.
 * Cada caixa da diagonal diz o que é e de onde vem: amarelo e vermelho = diária; azul claro = diagonal; azul tracejado = diagonal que só informa o mês. O texto vai dentro da caixa, ao lado, ou encurtado (`encaixar` em `painel.js`).
 
+O menu das telas fica no topo desde 01/01/2027 (`_menu()` em `coordenadoria_app.py`); antes ficava no fim da página.
+
 ## O que falta (RAC), por VEE ONE e FAB
 
 Regra do Wallace (01/01/2027): **peça da VEE ONE segue a planilha de emergências; peça da FAB segue a RAC.** Cálculo em `data/faltas.py`.
