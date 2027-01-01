@@ -70,7 +70,7 @@ def ler_emergencias(tabela):
         itens.append({"numero": _matricula(r[2]), "item": _texto(r[4]), "aeronave": _matricula(r[6]),
                       "tipo": _texto(r[8]), "prazo": _data(r[13]), "dpe": dpe,
                       "siloms_aberta": "conclu" not in _texto(r[7]).lower(), "baixa": _texto(r[15]),
-                      "provedor": _texto(r[22]) or "Sem provedor"})
+                      "provedor": _texto(r[22]) or "Sem provedor", "coord": _texto(r[20]), "empresa": _texto(r[21])})
     return itens
 
 
@@ -78,8 +78,12 @@ def abertas(emergencias):
     return [e for e in emergencias if e["siloms_aberta"] and not e["baixa"]]
 
 
+# Feriados nacionais de data fixa: não há relatório diário neles.
+FERIADOS = {(1, 1), (4, 21), (5, 1), (9, 7), (10, 12), (11, 2), (11, 15), (11, 20), (12, 25)}
+
+
 def ultimo_dia_util(hoje):
-    while hoje.weekday() > 4:
+    while hoje.weekday() > 4 or (hoje.month, hoje.day) in FERIADOS:
         hoje -= timedelta(days=1)
     return hoje
 

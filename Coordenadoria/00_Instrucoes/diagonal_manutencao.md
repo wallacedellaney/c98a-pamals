@@ -32,6 +32,13 @@ indisponibilidade programada, mesmo aparecendo na linha "INSP. PROG.". Só
 inspeção programada de verdade (código de inspeção, TBO, COR, HSI etc.) vira
 evento. Filtro em `RE_NAO_PROGRAMADO`/`eh_programado()` em `diagonal_parse.py`.
 
+**Movimentação também não entra (01/01/2027):** "RECEBIDO DA EEAR EM...",
+"ANV ACIDENTADA", "RECOLHIDA", "EEAR", "CLA" etc. saem quando não há código de
+inspeção junto (`RE_SITUACAO` em `diagonal_parse.py`; 11 eventos do BANT).
+**Falha de leitura não apaga nada:** se o arquivo de alguma base não abrir, o
+script para com aviso e mantém a base tratada anterior. A aba **Fontes** guarda o
+mês do arquivo em uso de cada base.
+
 ## "Real" vs "Programado" (confirmado pelo Wallace: "aparecer a realidade")
 
 A Diagonal de Manutenção é só uma **projeção futura** — não necessariamente

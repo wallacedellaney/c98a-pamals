@@ -17,7 +17,7 @@ Nenhuma fonte de dado da Coordenadoria (RAC, Disponibilidade Diária, Vencimento
 * **Diagonal de Manutenção** — linha do tempo (Gantt) de indisponibilidade projetada por aeronave, a partir de hoje, com resumo mensal embaixo. Todos os 9 operadores incorporados (PAMA-LS/BACG com confiança "aproximada" — binário não transferiu íntegro). Ver `00_Instrucoes/diagonal_manutencao.md`.
 * **Motores** (2026-07-14) — situação de motores (SILOMS) e hélices, projeção de TBO/HSI (com os comentários de célula da Diagonal Nova, mostrada também na Diagonal de Manutenção) e ordens de serviço em andamento, a partir da planilha pessoal do Wallace "MOTORES C-98". Compartilhada com a conta de serviço em 2026-07-15 — entrou na automação de 2 em 2h. Ver `00_Instrucoes/motores.md`.
 * **Previsão Mensal** — stub, escopo ainda não definido.
-* **Dashboard geral** — construído: visão gerencial combinando RAC, Disponibilidade Diária, Vencimentos (TMOT + Operadores) e Diagonal de Manutenção, com pontos de atenção e atalhos pras 4 áreas.
+* **Dashboard (Frota por base)** — refeito em 01/01/2027: todos os aviões por base, diagonal de cada base e ficha completa ao clicar. Ver `00_Instrucoes/painel_frota.md`.
 
 ## Padrão de módulos Python
 

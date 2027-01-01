@@ -147,6 +147,20 @@ def _ler_bamn():
     return eventos
 
 
+MESES = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"]
+
+
+def fontes():
+    """Mês do arquivo em uso de cada operador, tirado do nome do arquivo —
+    o painel por base mostra ao lado da diagonal para ficar claro quando ela está velha."""
+    linhas = []
+    for operador, arquivo in [(r["operador"], r["arquivo"]) for r in REGISTRO_GRADE] + [("BAMN", BAMN_ARQUIVO)]:
+        m = re.search(r"(?<![A-Z])(" + "|".join(MESES) + r")[A-Z]*_?(20\d{2})", arquivo.stem.upper())
+        linhas.append({"operador": operador, "arquivo": arquivo.name,
+                       "mes": f"{m[2]}-{MESES.index(m[1]) + 1:02d}" if m else None})
+    return pd.DataFrame(linhas)
+
+
 def extrair():
     inconsistencias = []
     linhas = []
@@ -217,9 +231,16 @@ def extrair():
 def main():
     DADOS_TRATADOS.mkdir(parents=True, exist_ok=True)
     df, inconsistencias = extrair()
+    falhas = [i for i in inconsistencias if "falha ao ler" in i or "arquivo não encontrado" in i]
+    if falhas:
+        # Gravar assim apagaria a diagonal dessas bases (aconteceu em teste em
+        # 01/01/2027: sem a odfpy, 378 eventos viraram 116). Fica a base anterior.
+        raise SystemExit("A diagonal não foi alterada, porque faltou ler: " + " ".join(falhas))
 
     destino = DADOS_TRATADOS / "base_diagonal_manutencao.xlsx"
-    df.to_excel(destino, index=False, sheet_name="Diagonal")
+    with pd.ExcelWriter(destino) as escritor:
+        df.to_excel(escritor, index=False, sheet_name="Diagonal")
+        fontes().to_excel(escritor, index=False, sheet_name="Fontes")
 
     registrar_log(
         nome_execucao="extrair_diagonal_manutencao",

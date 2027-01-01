@@ -1,0 +1,153 @@
+"""Painel da frota por base (Dashboard da Coordenadoria): a diária manda, a
+diagonal completa o que vem depois e cada avião recebe tudo num lugar só."""
+
+from datetime import date
+import json
+from pathlib import Path
+import sys
+import unittest
+
+import pandas as pd
+
+RAIZ = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(RAIZ), str(RAIZ / "Coordenadoria" / "03_Dashboard"),
+                str(RAIZ / "Coordenadoria" / "05_Scripts" / "python")]
+
+from coordenadoria.data import cruzamento, frota as f  # noqa: E402
+from diagonal_parse import eh_programado  # noqa: E402
+
+HOJE = date(2027, 1, 4)
+
+
+def diaria(*avioes, dia=HOJE):
+    return pd.DataFrame([{
+        "matricula": m, "unidade": u, "situacao": s, "ocorrencia": o, "dpe_data": dpe, "dpe_condicao": None,
+        "dpe_texto_original": None, "data_referencia": pd.Timestamp(dia)} for m, u, s, o, dpe in avioes])
+
+
+def diagonal(*eventos):
+    return pd.DataFrame([{
+        "operador": op, "aeronave": m, "periodo_inicio": pd.Timestamp(i), "periodo_fim": pd.Timestamp(fim),
+        "motivo": mot, "confianca": conf} for op, m, i, fim, mot, conf in eventos],
+        columns=["operador", "aeronave", "periodo_inicio", "periodo_fim", "motivo", "confianca"])
+
+
+def emg(numero="329260019486", mat="2709", tipo="AIFP", dpe=None, nota="", empresa="", provedor="VEE ONE", item="TRANSMITTER"):
+    linha = [None] * 23
+    linha[0], linha[2], linha[4], linha[6], linha[7], linha[8] = "BABR", numero, item, mat, "Providência tomada", tipo
+    linha[13], linha[14], linha[20], linha[21], linha[22] = pd.Timestamp(2026, 12, 31), dpe, nota, empresa, provedor
+    return linha
+
+
+def painel(avioes, eventos=(), emergencias=(), hoje=HOJE, **extra):
+    aer = diaria(*avioes)
+    dados = {"disp_aeronaves": aer, "diagonal": diagonal(*eventos),
+             "disp_relatorios": pd.DataFrame([{"data_referencia": pd.Timestamp(HOJE), "disponiveis_hoje": 1,
+                                               "montadas_hoje": 2, "esforco_percentual": 96.76}])} | extra
+    return f.montar_painel(dados, pd.DataFrame(list(emergencias), columns=range(23)), {}, hoje)
+
+
+def aviao(p, mat):
+    return next(a for b in p["bases"] for a in b["avioes"] if a["mat"] == mat)
+
+
+class PainelTest(unittest.TestCase):
+    def test_agrupa_por_base_e_poe_parada_longa_no_fim(self):
+        p = painel([("2704", "PAMA-LS", "DO", None, None), ("2726", "PAMA-LS", "IS", "88 AIFP", None),
+                    ("2709", "6º ETA", "DI", None, None), ("9999", "GLOG-XX", "DI", None, None)])
+        self.assertEqual([b["unidade"] for b in p["bases"]], ["6º ETA", "PAMA-LS", "GLOG-XX"])
+        self.assertEqual(p["bases"][0]["cidade"], "Brasília")
+        self.assertEqual([a["mat"] for a in p["bases"][1]["avioes"]], ["2704", "2726"])
+        self.assertTrue(aviao(p, "2726")["longa"])
+
+    def test_diaria_manda_sobre_a_diagonal(self):
+        p = painel([("2720", "6º ETA", "II", "3500FH", pd.Timestamp(2027, 1, 8))],
+                   [("BABR", "2720", "2027-01-01", "2027-01-07", "0A", "exata"),
+                    ("BABR", "2720", "2027-01-08", "2027-01-14", "3500 FH", "exata"),
+                    ("BABR", "2720", "2027-03-15", "2027-03-21", "3600 FH", "exata")])
+        a = aviao(p, "2720")
+        self.assertEqual(a["parada"], {"ini": 0, "fim": 5, "semData": False})
+        self.assertEqual([e["motivo"] for e in a["eventos"]], ["3600 FH"])
+
+    def test_diagonal_da_base_atual_e_aviso_quando_e_de_outra(self):
+        p = painel([("2721", "6º ETA", "DI", None, None), ("2702", "5º ETA", "DI", None, None),
+                    ("2731", "1º ETA", "DI", None, None)],
+                   [("BANT", "2721", "2027-02-01", "2027-02-28", "velha", "mensal"),
+                    ("BABR", "2721", "2027-02-01", "2027-02-07", "nova", "exata"),
+                    ("BANT", "2702", "2027-02-01", "2027-02-28", "0A", "mensal"),
+                    ("BABE", "2731", "2026-12-01", "2026-12-07", "passada", "exata")])
+        self.assertEqual([e["motivo"] for e in aviao(p, "2721")["eventos"]], ["nova"])
+        self.assertEqual(aviao(p, "2721")["diagonalDe"], "")
+        self.assertEqual(aviao(p, "2702")["diagonalDe"], "BANT")
+        self.assertTrue(aviao(p, "2731")["semDiagonal"])
+
+    def test_semanas_da_base_separam_o_certo_do_possivel(self):
+        p = painel([("2703", "2º ETA", "DI", None, None), ("2708", "2º ETA", "DI", None, None),
+                    ("2729", "2º ETA", "IS", "06 IPLR", None)],
+                   [("BANT", "2703", "2027-02-01", "2027-02-28", "0A", "mensal"),
+                    ("BANT", "2708", "2027-01-11", "2027-01-17", "0A", "exata")])
+        semanas = p["bases"][0]["semanas"]
+        self.assertEqual(semanas[0], {"min": 2, "max": 2, "cego": 0})
+        self.assertEqual(semanas[1], {"min": 1, "max": 1, "cego": 0})
+        self.assertEqual(semanas[5], {"min": 1, "max": 2, "cego": 0})
+        self.assertEqual(painel([("2731", "1º ETA", "DI", None, None)])["bases"][0]["semanas"][0], {"min": 1, "max": 1, "cego": 1})
+
+    def test_dpe_vencida_vira_parada_sem_data(self):
+        a = aviao(painel([("2709", "6º ETA", "II", "HSI", pd.Timestamp(2026, 12, 30))]), "2709")
+        self.assertTrue(a["parada"]["semData"])
+        self.assertTrue(a["dpeVencida"])
+        self.assertTrue(a["naoFecha"])
+
+    def test_tratamento_na_ordem_certa(self):
+        nota = "Recibo não consta. Godoy 07/12/26. Entrega na BABR em 06/01/2027. Wallace 31/12/26."
+        linhas = [emg("111111111", nota=nota, empresa="AWB 1"), emg("222222222", empresa="Em desembaraço"),
+                  emg("333333333", provedor="PAMA-SP")]
+        aer = diaria(("2709", "6º ETA", "II", "HSI", pd.Timestamp(2027, 1, 8)))
+        tabela = pd.DataFrame(linhas, columns=range(23))
+        base = {"disp_aeronaves": aer, "disp_relatorios": pd.DataFrame()}
+        es = {e["numero"]: e for e in aviao(f.montar_painel(base, tabela, {}, HOJE), "2709")["emergencias"]}
+        self.assertEqual(es["111111111"]["tratamento"], "Entrega na BABR em 06/01/2027. Wallace 31/12/26.")
+        self.assertEqual(es["222222222"]["fonte"], "VEE ONE")
+        self.assertEqual(es["333333333"]["tratamento"], "")
+        registro = {"itens": [{"emergencia": "333333333", "texto": "Motor em OS no PAMA-SP", "data": "2027-01-04", "origem": "Wallace"}]}
+        e = next(e for e in aviao(f.montar_painel(base, tabela, registro, HOJE), "2709")["emergencias"] if e["numero"] == "333333333")
+        self.assertEqual((e["tratamento"], e["fonte"]), ("Motor em OS no PAMA-SP", "Wallace, 04/01/2027"))
+
+    def test_data_no_meio_da_frase_nao_e_assinatura(self):
+        texto = "Em 29/12/26 a VEE ONE informou pane. VEE ONE: informar a DPE. Wallace 30/12/26."
+        self.assertEqual(f.ultima_nota(texto), texto)
+        self.assertEqual(f.ultima_nota("Pedido feito. Ramon 22/10. " + texto), texto)
+        self.assertEqual(f.ultima_nota("Sem assinatura"), "Sem assinatura")
+
+    def test_motor_em_atencao(self):
+        motores = {"motores_diagonal_meta": pd.DataFrame([{"serial": "PC1", "anv": 2703.0, "tso": 4427.0, "hr_disp": 172.75},
+                                                          {"serial": "PC2", "anv": 2704.0, "tso": 4909.0, "hr_disp": 90.0},
+                                                          {"serial": "PC3", "anv": 2702.0, "tso": 743.0, "hr_disp": 756.5}]),
+                   "motores_diagonal": pd.DataFrame([{"serial": "PC1", "anv": 2703, "ano": 2027, "mes": 5, "evento": "TBO", "comentario": None},
+                                                     {"serial": "PC2", "anv": 2704, "ano": 2027, "mes": 1, "evento": "HSI", "comentario": "AT 1"}]),
+                   "rac_pendencias": pd.DataFrame([{"matricula": "2702", "unidade": "5º ETA", "pn": "3044000",
+                                                    "nomenclatura": "ENGINE PT6A-114A", "quantidade_faltante": 1}])}
+        p = painel([("2703", "2º ETA", "DI", None, None), ("2704", "PAMA-LS", "DO", None, None),
+                    ("2702", "5º ETA", "II", "800FH", pd.Timestamp(2027, 1, 15))], **motores)
+        self.assertEqual([aviao(p, m)["motorAtencao"] for m in ("2703", "2704", "2702")], [False, True, True])
+        self.assertTrue(aviao(p, "2702")["motor"]["falta"])
+        self.assertEqual(aviao(p, "2704")["motor"]["evento"], "HSI em 01/2027")
+
+    def test_sem_nenhuma_fonte_extra_ainda_monta_e_vira_json(self):
+        p = painel([("2709", "6º ETA", "DI", None, None)])
+        self.assertEqual(json.loads(json.dumps(p, allow_nan=False))["diaria"], "04/01/2027")
+        self.assertIsNone(f.montar_painel({"disp_aeronaves": pd.DataFrame()}, pd.DataFrame(), {}, HOJE))
+
+    def test_movimentacao_nao_e_inspecao(self):
+        for texto in ("RECEBIDO DA EEAR EM 09/04/26", "ANV ACIDENTADA", "RECOLHIDA", "CLA", "0.15", "IS"):
+            self.assertIsNone(eh_programado(texto), texto)
+        for texto in ("01,06,07 08,09,10", "ANV SERÁ ENTREGUE BABR INSP COR 07/04", "CT DISK, FCU", "MOT MOT1M12 300 H", "60M"):
+            self.assertEqual(eh_programado(texto), texto)
+        self.assertEqual(eh_programado("1. CJ SOBRE SELV (MONT); ANV SERÁ TRANFERIDA PARA BABE"), "1. CJ SOBRE SELV (MONT)")
+
+    def test_feriado_nao_cobra_diaria(self):
+        self.assertEqual(cruzamento.ultimo_dia_util(date(2027, 1, 1)), date(2026, 12, 31))
+
+
+if __name__ == "__main__":
+    unittest.main()

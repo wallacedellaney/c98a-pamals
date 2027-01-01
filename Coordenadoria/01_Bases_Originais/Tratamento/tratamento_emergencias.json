@@ -1,0 +1,4 @@
+{
+  "como_usar": "Tratamento que o Wallace informa na conversa e que não está na planilha de emergências. Um item por emergência (campo emergencia) ou por aeronave (campo aeronave, sem emergencia). Vale o item de data mais recente. Campos: emergencia ou aeronave, texto, data (AAAA-MM-DD), origem. Não registrar nada dito em reserva.",
+  "itens": []
+}

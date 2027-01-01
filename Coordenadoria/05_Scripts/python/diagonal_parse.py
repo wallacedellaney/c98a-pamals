@@ -36,13 +36,20 @@ RE_PLACEHOLDER = re.compile(r"^(INSP-[A-Z]{2,4}|XX:XX|X{2,})$", re.IGNORECASE)
 # entram como evento de manutenção programada.
 RE_NAO_PROGRAMADO = re.compile(r"^(AERONAVE\s*)?(IS\s*(\([^)]*\))?|SEM\s*MOTOR)$", re.IGNORECASE)
 
+# Movimentação ou situação anotada na mesma linha da inspeção (ex.: "RECEBIDO DA
+# EEAR EM 09/04/26", "ANV ACIDENTADA", "RECOLHIDA"). Só sai quando não há nenhum
+# código de inspeção junto.
+RE_SITUACAO = re.compile(r"^(RECEBID|RECEBIMENTO|RECOLHID|AGUARDA|ANV\b|AERONAVE\b|PAMA|EEAR|EEXD|CLA$|[\d.,]+$)", re.IGNORECASE)
+RE_INSPECAO = re.compile(r"INSP|\bID ?\d|TBO|HSI|\bCOR|MOLA|\d ?F?H\b", re.IGNORECASE)
+
 
 def eh_programado(texto):
     """True se o texto representa uma inspeção programada de verdade (não um
     status como "IS"/"sem motor"). Para textos combinados de várias partes
     (BAMN junta com "; "), verifica cada parte."""
     partes = [p.strip() for p in texto.split(";") if p.strip()]
-    partes_programadas = [p for p in partes if not RE_NAO_PROGRAMADO.match(p)]
+    partes_programadas = [p for p in partes if not RE_NAO_PROGRAMADO.match(p)
+                          and not (RE_SITUACAO.match(p) and not RE_INSPECAO.search(p))]
     return "; ".join(partes_programadas) if partes_programadas else None
 
 

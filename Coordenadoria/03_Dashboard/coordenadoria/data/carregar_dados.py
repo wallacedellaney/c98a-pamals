@@ -70,6 +70,35 @@ def carregar_emergencias_completas():
     return _ler_excel(str(EMERGENCIAS_005), mtime, sheet_name="Prazos das emergências", header=None, skiprows=2), buscada
 
 
+def carregar_tratamentos():
+    """Tratamentos que o Wallace informa na conversa (ver 00_Instrucoes/painel_frota.md)."""
+    caminho = DASHBOARD_ROOT / "01_Bases_Originais" / "Tratamento" / "tratamento_emergencias.json"
+    return _ler_json(str(caminho), caminho.stat().st_mtime) if caminho.exists() else {}
+
+
+def carregar_datas_fontes():
+    """Data da última alteração de cada planilha no Drive e o mês da diagonal
+    de cada base, para o painel mostrar o quanto cada informação está velha."""
+    estados = {}
+    for caminho in (DADOS_TRATADOS / "estado_atualizacoes.json",
+                    EMERGENCIAS_005.parents[2] / "02_Dados_Tratados" / "estado_atualizacoes.json"):
+        if caminho.exists():
+            estados |= _ler_json(str(caminho), caminho.stat().st_mtime)
+    datas = {}
+    for nome in ("emergencias", "rac", "motores"):
+        alterada = pd.to_datetime((estados.get(nome) or {}).get("remote_modified_time"), utc=True)
+        if pd.notna(alterada):
+            datas[nome] = alterada.tz_convert("America/Sao_Paulo").strftime("%d/%m/%Y")
+    diagonal = {}
+    caminho = DADOS_TRATADOS / "base_diagonal_manutencao.xlsx"
+    try:
+        fontes = _ler_excel(str(caminho), caminho.stat().st_mtime, sheet_name="Fontes", dtype=str)
+        diagonal = {r["operador"]: f"{r['mes'][5:]}/{r['mes'][:4]}" for r in fontes.dropna(subset=["mes"]).to_dict("records")}
+    except (OSError, ValueError):  # base antiga, ainda sem a aba "Fontes"
+        pass
+    return {"datas": datas, "diagonal": diagonal}
+
+
 def carregar_vencimentos():
     caminho = DADOS_TRATADOS / "base_vencimentos_tratada.xlsx"
     if not caminho.exists():

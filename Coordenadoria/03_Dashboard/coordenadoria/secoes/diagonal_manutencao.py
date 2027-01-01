@@ -19,6 +19,7 @@ from coordenadoria.components.filtros import filtro_colunas
 from coordenadoria.components.paleta import (
     AMBER, CATEGORICA, COR_SITUACAO, CYAN, INK, LINE, NOME_SITUACAO, PANEL, SECONDARY, layout_grafico,
 )
+from coordenadoria.secoes.dashboard_geral import abrir_ficha
 from coordenadoria.utils import atualizar_dados_diagonal_manutencao
 
 FONTE_REAL = "Real (hoje)"
@@ -514,7 +515,14 @@ def render(dados):
     # rótulos garante que nenhuma aeronave some.
     fig.update_yaxes(type="category", tickmode="array", tickvals=ordem_y, ticktext=ordem_y, automargin=True)
     layout_grafico(fig, altura=max(280, 28 * filtrado["aeronave_label"].nunique()))
-    st.plotly_chart(fig, width="stretch")
+    st.caption("Clique numa barra para abrir a ficha da aeronave.")
+    clique = st.plotly_chart(fig, width="stretch", key="diagonal_gantt", on_select="rerun", selection_mode="points")
+    if clique.selection.points:
+        rotulo = clique.selection.points[0].get("y")
+        aeronave = next((a for a, r in mapa_rotulo.items() if r == rotulo), None)
+        if aeronave:
+            abrir_ficha(aeronave)
+            st.rerun()
     st.caption(
         "Listrado (╱) = projeção futura (Programado) · sólido = situação real de hoje · "
         "\"TBO\"/\"HSI\" escrito (âmbar/ciano), sem barra, marca só o início do mês previsto "
