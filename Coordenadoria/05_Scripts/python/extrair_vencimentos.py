@@ -85,6 +85,13 @@ def _posicoes(ws):
     raise ValueError(f"Cabeçalho da aba {ws.title} não encontrado: a planilha mudou e a base anterior foi mantida.")
 
 
+def _codigo(valor):
+    """Matrícula, PN e SN como texto; número inteiro vem do Drive como 2704.0."""
+    if valor is None:
+        return None
+    return str(int(valor)) if isinstance(valor, float) and valor.is_integer() else str(valor).strip()
+
+
 def extrair():
     return ler_aba(openpyxl.load_workbook(FONTE, data_only=True)[ABA])
 
@@ -112,10 +119,10 @@ def ler_aba(ws):
             continue
 
         linhas.append({
-            "matricula": str(matricula) if matricula is not None else None,
+            "matricula": _codigo(matricula),
             "operador": operador,
-            "pn": str(pn) if pn is not None else None,
-            "sn": str(sn) if sn is not None else None,
+            "pn": _codigo(pn),
+            "sn": _codigo(sn),
             "nomenclatura": nomenclatura,
             "inspecao": str(inspecao) if inspecao is not None else None,
             "tipo_vencimento": tipo,

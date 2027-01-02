@@ -29,7 +29,7 @@ class LeituraTmotTest(unittest.TestCase):
         df, _ = extrator.ler_aba(aba(
             ["ATUALIZADO 08/12/2026"],
             ["DISPONIBILIDADE", "DATAVENC", "INSPEÇÃO", "PN", "CODEMP", "SN", "MATRÍCULA", "OPERADOR", "NOMENCLATURADOITEM", "INTERVALO", "PN", "SN"],
-            [timedelta(hours=-965), None, "100H", "3044000", 198, "PCE-PC1868", 2704, "PAMALS", "ENGINE PT6A-114A", None, "OUTRO", "20800167"]))
+            [timedelta(hours=-965), None, "100H", 3044000.0, 198, "PCE-PC1868", 2704.0, "PAMALS", "ENGINE PT6A-114A", None, "OUTRO", "20800167"]))
         linha = df.iloc[0]
         self.assertEqual((linha["pn"], linha["sn"], linha["matricula"], linha["operador"], linha["nomenclatura"], bool(linha["vencido"])),
                          ("3044000", "PCE-PC1868", "2704", "PAMALS", "ENGINE PT6A-114A", True))
