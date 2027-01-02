@@ -14,6 +14,7 @@ from coordenadoria.data.carregar_dados import (
     carregar_tratamentos,
 )
 from coordenadoria.data.frota import montar_painel
+from coordenadoria.data.vencimentos import por_aviao
 
 
 def abrir_ficha(matricula):
@@ -35,8 +36,9 @@ def _ir_para(pagina, matricula, dados):
 
 def render(dados):
     tabela, _ = carregar_emergencias_completas()
-    painel = montar_painel(dados, tabela, carregar_tratamentos(), horario.hoje_br(), carregar_datas_fontes(),
-                           carregar_comentarios_grupos(), carregar_atualizacoes_vee_one())
+    hoje, registro = horario.hoje_br(), carregar_tratamentos()
+    painel = montar_painel(dados, tabela, registro, hoje, carregar_datas_fontes(), carregar_comentarios_grupos(),
+                           carregar_atualizacoes_vee_one(), por_aviao(dados, hoje, registro))
     if painel is None:
         st.info("Nenhum relatório de disponibilidade carregado ainda.")
         return

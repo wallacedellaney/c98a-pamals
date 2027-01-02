@@ -51,7 +51,8 @@ import openpyxl
 import pandas as pd
 
 from common import BASES_ORIGINAIS, DADOS_TRATADOS, registrar_log
-from vencimentos_parse import classificar_disponibilidade, parse_data_vencimento, vencido_de
+from diagonal_parse import ler_matriz
+from vencimentos_parse import classificar_disponibilidade, parse_data_vencimento, valor_da_celula, vencido_de
 
 OPERADORES_DIR = BASES_ORIGINAIS / "Vencimentos" / "Operadores"
 
@@ -169,78 +170,20 @@ REGISTRO = [
 def _ler_xlsx(caminho, aba=None):
     wb = openpyxl.load_workbook(caminho, data_only=True)
     ws = wb[aba] if aba else wb[wb.sheetnames[0]]
-    linhas = [[ws.cell(row=r, column=c).value for c in range(1, 9)] for r in range(1, ws.max_row + 1)]
-    # Outubro/2026: a BACG passou a mandar a matrícula como número decimal
-    # (2727.0) em vez de inteiro — normaliza número inteiro em float pra int,
-    # senão o padrão de matrícula "só dígitos" não reconhece nenhuma linha.
-    return [[int(v) if isinstance(v, float) and v.is_integer() else v for v in linha] for linha in linhas]
+    return [[valor_da_celula(c) for c in linha] for linha in ws.iter_rows(max_col=9)]
 
 
-def _ler_ods(caminho):
-    from odf.opendocument import load
-    from odf.table import Table, TableCell, TableRow
-    from odf.text import P
-
-    def texto_celula(cell):
-        return "".join(
-            node.data for p in cell.getElementsByType(P) for node in p.childNodes if node.nodeType == node.TEXT_NODE
-        )
-
-    doc = load(str(caminho))
-    tabela = doc.spreadsheet.getElementsByType(Table)[0]
-    linhas = []
-    for linha_odf in tabela.getElementsByType(TableRow):
-        valores = []
-        for cel in linha_odf.getElementsByType(TableCell):
-            repete = int(cel.getAttribute("numbercolumnsrepeated") or 1)
-            texto = texto_celula(cel) or None
-            valores.extend([texto] * min(repete, 1))
-        while len(valores) < 9:
-            valores.append(None)
-        linhas.append(valores[:9])
-    return linhas
-
-
-def _ler_ods_mesclado(caminho, nome_aba):
-    """Lê uma aba de .ods "puxando pra baixo" o valor de células com
-    mesclagem vertical (covered-table-cell) — necessário quando a
-    nomenclatura de um item só é escrita na primeira linha do grupo e vale
-    também pras linhas de baixo (ex.: BAMN)."""
-    from odf.opendocument import load
-    from odf.table import Table, TableRow
-    from odf.text import P
-
-    def texto_celula(cell):
-        return "".join(
-            node.data for p in cell.getElementsByType(P) for node in p.childNodes if node.nodeType == node.TEXT_NODE
-        )
-
-    doc = load(str(caminho))
-    tabelas = [t for t in doc.spreadsheet.getElementsByType(Table) if t.getAttribute("name") == nome_aba]
-    if not tabelas:
-        return []
-    tabela = tabelas[0]
-
-    ultimo_valor_col = {}
-    linhas = []
-    for linha_odf in tabela.getElementsByType(TableRow):
-        valores = []
-        col_idx = 0
-        for filho in linha_odf.childNodes:
-            repete = int(filho.getAttribute("numbercolumnsrepeated") or 1)
-            if filho.qname[1] == "covered-table-cell":
-                for _ in range(repete):
-                    valores.append(ultimo_valor_col.get(col_idx))
-                    col_idx += 1
-            else:
-                texto = texto_celula(filho) or None
-                for _ in range(min(repete, 1)):
-                    ultimo_valor_col[col_idx] = texto
-                    valores.append(texto)
-                    col_idx += 1
-        while len(valores) < 9:
-            valores.append(None)
-        linhas.append(valores[:9])
+def _ler_ods_mesclado(caminho, aba):
+    """BAMN: a nomenclatura e o PN vêm numa célula mesclada para baixo, então a linha
+    sem nome herda o da linha de cima."""
+    linhas, nome, pn = [], None, None
+    for celulas in ler_matriz(caminho, aba):
+        linha = [celulas[c][0] if c in celulas else None for c in range(1, 10)]
+        if linha[0]:
+            nome, pn = linha[0], linha[1]
+        elif linha[4]:
+            linha[0], linha[1] = nome, linha[1] or pn
+        linhas.append(linha)
     return linhas
 
 
@@ -258,10 +201,9 @@ def _processar_linhas_bamn(linhas, operador, mes_fonte, arquivo_fonte, inconsist
         nomenclatura, pn, sn, especialidade, aeronave = linha[0], linha[1], linha[2], linha[3], linha[4]
         disponibilidade, data_venc = linha[5], linha[6]
 
-        if not isinstance(aeronave, str):
-            continue
-        m = RE_AERONAVE_BARE.match(aeronave.strip())
-        if not m:
+        m = RE_AERONAVE_BARE.match(aeronave.strip()) if isinstance(aeronave, str) else None
+        # Depois da relação vem uma lista numerada de pedidos ("1", "2"), que repete itens antigos.
+        if not m or re.fullmatch(r"\d+", str(nomenclatura or "").strip()):
             continue
         matricula = m.group(1)
 
@@ -498,9 +440,6 @@ def extrair():
             continue
         if reg["tipo"] == "xlsx":
             linhas = _ler_xlsx(caminho)
-            itens = _processar_linhas(linhas, reg["operador"], reg["mes_fonte"], caminho.name, inconsistencias)
-        elif reg["tipo"] == "ods":
-            linhas = _ler_ods(caminho)
             itens = _processar_linhas(linhas, reg["operador"], reg["mes_fonte"], caminho.name, inconsistencias)
         elif reg["tipo"] == "pdf":
             linhas = _ler_pdf(caminho)

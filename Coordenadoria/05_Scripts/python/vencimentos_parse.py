@@ -81,6 +81,27 @@ def _numero_pouso_br(texto):
     return float(texto)
 
 
+def codigo(valor):
+    """PN, SN e matrícula como texto. Inteiro vem do Drive como 2704.0, e o Excel
+    transforma o SN "2685-5" em data (maio de 2685)."""
+    if valor is None:
+        return None
+    if hasattr(valor, "year"):
+        return f"{valor.year}-{valor.month}"
+    return str(int(valor)) if isinstance(valor, float) and valor.is_integer() else str(valor).strip()
+
+
+def valor_da_celula(celula):
+    """Valor de uma célula .xlsx, desfazendo o que o formato esconde. O BACO escreve
+    "78:30" horas com o formato de minutos ("[mm]:ss"): o Excel guarda 78 minutos."""
+    valor = celula.value
+    if hasattr(valor, "total_seconds") and celula.number_format.lower().startswith("[mm]"):
+        return valor * 60
+    if celula.column in (3, 4) and hasattr(valor, "year"):
+        return codigo(valor)
+    return int(valor) if isinstance(valor, float) and valor.is_integer() else valor
+
+
 def classificar_disponibilidade(valor):
     """Retorna (tipo, valor_numerico, texto_original). tipo em
     {"Hora","Pouso","Calendário",None,"Desconhecido"}. Para Calendário,

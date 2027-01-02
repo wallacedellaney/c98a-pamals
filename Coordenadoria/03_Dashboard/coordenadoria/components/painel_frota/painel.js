@@ -124,6 +124,15 @@ function historico(a, aba, p) {
     <ol tabindex="0" aria-label="Histórico do FAB ${esc(a.mat)}, do mais novo para o mais antigo">${lista.map((h) => `<li class="${FONTE[h.fonte][1]}"><p><span class="suave">${esc(h.data)}</span> <b class="tom">${origem(h)}</p><p>${h.fonte === "diaria" ? `${esc(SITUACAO[h.marca] ?? h.marca)} (${esc(h.marca)})${h.texto ? ". " : ""}` : ""}${esc(h.texto)}</p></li>`).join("") || `<li class="ardosia">${vazio}</li>`}</ol></aside>`;
 }
 
+const PRAZOS = [["Vencido", "vermelho", "vencido", "vencidos"], ["Próximo", "ambar", "vence logo", "vencem logo"], ["Conferir data", "lilas", "a conferir", "a conferir"]];
+// Na ficha, só os seis primeiros; a tela Vencimentos tem todos.
+function vencimentos(v) {
+  if (!v || !v.total) return "Nenhuma lista traz este avião.";
+  if (!v.itens.length) return "Nada vencido nem a vencer em até 3 meses, 100 horas ou 50 pousos.";
+  const conta = PRAZOS.map(([s, c, um, varios]) => { const n = v.itens.filter((i) => i.situacao === s).length; return n ? `<b class="tom ${c}">${plural(n, um, varios)}</b>` : ""; }).filter(Boolean).join(", ");
+  return `<p>${conta}</p><ul>${v.itens.slice(0, 6).map((i) => `<li class="${PRAZOS.find(([s]) => s === i.situacao)[1]}"><span class="tom">${esc(i.fontes[0].prazo)}</span> ${esc(i.nome)} <span class="suave">(${esc(i.fontes.map((f) => f.fonte).join(" e "))})</span></li>`).join("")}</ul>${v.itens.length > 6 ? `<p class="suave">e mais ${v.itens.length - 6} na tela Vencimentos</p>` : ""}`;
+}
+
 function ficha(a, p, aba) {
   const m = a.motor, parado = a.desde ? `parado desde ${a.desde}${a.semDiaria ? ` pela diária, que não saiu de ${a.semDiaria}` : ""}` : "";
   return `<section class="ficha ${cor(a)}" aria-label="Ficha do FAB ${esc(a.mat)}">
@@ -135,7 +144,8 @@ function ficha(a, p, aba) {
     <div class="corpo"><div><div class="colunas"><div><h5>Motor</h5>${fichaMotor(a)}${m.faltaHelice ? "<br><b>Falta hélice</b>, segundo o RAC." : ""}${p.motoresDe && !m.trocado ? `<br><span class="suave">planilha de ${esc(p.motoresDe)}</span>` : ""}${m.comentario ? `<details><summary>Comentário da planilha</summary><p>${esc(m.comentario)}</p></details>` : ""}</div>
       <div><h5>Inspeções nos próximos ${p.horizonte} dias</h5>${a.eventos.length ? `<ul>${a.eventos.map((e) => `<li>${esc(e.quando)}${e.mensal ? " (só o mês)" : ""}: ${esc(e.motivo)}</li>`).join("")}</ul>` : a.parada && a.parada.semData ? "Parado sem data; a diagonal volta a valer depois da DPE." : a.semDiagonal ? "Nenhuma lançada na diagonal." : "Nenhuma nesse período."}${a.diagonalDe ? `<p class="suave">diagonal de ${esc(a.diagonalDe)}</p>` : ""}</div></div>
     ${emergencias(a, p)}
-    <div class="acoes"><button class="acao" data-ir="Disponibilidade Diária">Histórico na diária</button><button class="acao" data-ir="RAC">RAC</button><button class="acao" data-ir="Diagonal de Manutenção">Diagonal completa</button><button class="acao" data-ir="Motores">Motores</button></div></div>${historico(a, aba, p)}</div></section>`;
+    <h5 class="segundo">Vencimentos</h5><div class="vence">${vencimentos(a.vencimentos)}</div>
+    <div class="acoes"><button class="acao" data-ir="Disponibilidade Diária">Histórico na diária</button><button class="acao" data-ir="RAC">RAC</button><button class="acao" data-ir="Diagonal de Manutenção">Diagonal completa</button><button class="acao" data-ir="Vencimentos">Vencimentos</button><button class="acao" data-ir="Motores">Motores</button></div></div>${historico(a, aba, p)}</div></section>`;
 }
 
 export default function (component) {

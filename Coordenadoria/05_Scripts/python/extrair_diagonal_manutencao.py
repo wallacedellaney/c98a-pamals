@@ -20,12 +20,9 @@ from diagonal_parse import RE_PLACEHOLDER, eh_programado, juntar_seguidos, ler_g
 DIAGONAL_DIR = BASES_ORIGINAIS / "Diagonal_Manutencao"
 
 REGISTRO_GRADE = [
-    # Fonte de agosto atualizada 2x no Drive — a versão de 18/08 (.ods) tem
-    # mais linhas que a de 06/08 (.xlsx) já baixada pra Vencimentos-
-    # Operadores; "sempre pegar o mês mais recente" (vencimentos.md) — usamos
-    # a mais nova aqui, já que `ler_grade_generica` já lê .ods nativamente
-    # (mesmo leitor da DACTA II).
-    {"operador": "BANT", "arquivo": DIAGONAL_DIR / "BANT" / "DIAGONAL_C-98_e_Controle_de_Itens_AGO2026.ods", "aba": "DIAGONAL C-98"},
+    # O arquivo de setembro do BANT junta diagonal e vencimentos. "DIAGONAL C-98" é a de
+    # sempre; a outra aba, "DIAGONAL C-98 ADUBADA", é um segundo cenário com outras datas.
+    {"operador": "BANT", "arquivo": BASES_ORIGINAIS / "Vencimentos" / "Operadores" / "BANT" / "DIAGONAL_E_VENC_ITENS_C98_SET26_BANT.xlsx", "aba": "DIAGONAL C-98"},
     {"operador": "DACTA II", "arquivo": DIAGONAL_DIR / "DACTA_II" / "Diagonal_de_Inspecao_CINDACTA-II_OUT2026.ods", "aba": "DIAGONAL 2026"},
     {"operador": "BABR", "arquivo": DIAGONAL_DIR / "BABR" / "Diagonal_do_C98_6ETA_GLOG-BR_OUTUBRO2026.xlsx", "aba": "DIAGONAL 2026"},
     {"operador": "BABE", "arquivo": DIAGONAL_DIR / "BABE" / "Controle_Diagonal_BABE_OUT2026.xlsx", "aba": "DIAGONAL 2026"},
@@ -90,9 +87,9 @@ def fontes():
     o painel por base mostra ao lado da diagonal para ficar claro quando ela está velha."""
     linhas = []
     for operador, arquivo in [(r["operador"], r["arquivo"]) for r in REGISTRO_GRADE] + [("BAMN", BAMN_ARQUIVO)]:
-        m = re.search(r"(?<![A-Z])(" + "|".join(MESES) + r")[A-Z]*_?(20\d{2})", arquivo.stem.upper())
+        m = re.search(r"(?<![A-Z])(" + "|".join(MESES) + r")[A-Z]*_?(?:20)?(\d{2})(?!\d)", arquivo.stem.upper())
         linhas.append({"operador": operador, "arquivo": arquivo.name,
-                       "mes": f"{m[2]}-{MESES.index(m[1]) + 1:02d}" if m else None})
+                       "mes": f"20{m[2]}-{MESES.index(m[1]) + 1:02d}" if m else None})
     return pd.DataFrame(linhas)
 
 

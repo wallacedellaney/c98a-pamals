@@ -235,9 +235,10 @@ def meses_da_regua(hoje, horizonte):
     return [{"dia": (d - hoje).days, "mes": d.month, "ano": d.year} for d in dias if d.day == 1 or d == hoje]
 
 
-def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos=None, atualizacoes=None):
+def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos=None, atualizacoes=None, vencimentos=None):
     """Dicionário pronto para virar JSON, ou None sem nenhuma diária. "atualizacoes"
-    é o histórico da VEE ONE (enumeradas.ler_atualizacoes)."""
+    é o histórico da VEE ONE (enumeradas.ler_atualizacoes); "vencimentos", o que
+    vencimentos.por_aviao devolve."""
     diaria = ultima_diaria(dados.get("disp_aeronaves"), hoje)
     if diaria is None:
         return None
@@ -287,6 +288,7 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos
             "semRegistro": [] if longa else sorted((e["dias"] or 0 for e in meus if not e["tratamento"]), reverse=True),
             "tratamento": list(tratamentos[mat]) if mat in tratamentos else None,
             "historico": historico.get(mat, []),
+            "vencimentos": (vencimentos or {}).get(mat),
             "lista": enumeradas.enumerar(mat, a["ocorrencia"], emergencias, na_rac, formatar, hoje, voando),
         })
     fontes = fontes or {}

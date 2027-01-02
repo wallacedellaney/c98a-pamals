@@ -27,6 +27,7 @@ import pandas as pd
 from common import BASES_ORIGINAIS, DADOS_TRATADOS, ESTADO_ATUALIZACOES, registrar_log
 from shared import drive_sync, estado, horario
 from shared.escrita_atomica import caminho_temporario
+from vencimentos_parse import codigo
 
 FONTE = BASES_ORIGINAIS / "Vencimentos" / "Vencimentos_C-98U8.xlsx"
 
@@ -85,13 +86,6 @@ def _posicoes(ws):
     raise ValueError(f"Cabeçalho da aba {ws.title} não encontrado: a planilha mudou e a base anterior foi mantida.")
 
 
-def _codigo(valor):
-    """Matrícula, PN e SN como texto; número inteiro vem do Drive como 2704.0."""
-    if valor is None:
-        return None
-    return str(int(valor)) if isinstance(valor, float) and valor.is_integer() else str(valor).strip()
-
-
 def extrair():
     return ler_aba(openpyxl.load_workbook(FONTE, data_only=True)[ABA])
 
@@ -119,10 +113,10 @@ def ler_aba(ws):
             continue
 
         linhas.append({
-            "matricula": _codigo(matricula),
+            "matricula": codigo(matricula),
             "operador": operador,
-            "pn": _codigo(pn),
-            "sn": _codigo(sn),
+            "pn": codigo(pn),
+            "sn": codigo(sn),
             "nomenclatura": nomenclatura,
             "inspecao": str(inspecao) if inspecao is not None else None,
             "tipo_vencimento": tipo,

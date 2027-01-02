@@ -117,3 +117,4 @@ summary { cursor: pointer; color: var(--suave); margin-top: 4px; font-size: 14px
   button.linha { padding: 10px 0 8px; } .sobram .rotulo { text-align: left; } .semanas span { font-size: 12px; }
   .marco small { display: none; } .fazendo .oc { white-space: normal; } .mes { top: 0; bottom: 0; }
 }
+.vence { font-size: 14.5px; } .vence ul { padding-left: 18px; margin-top: 4px; columns: 2 280px; column-gap: 30px; } .vence li { break-inside: avoid; margin-bottom: 3px; }

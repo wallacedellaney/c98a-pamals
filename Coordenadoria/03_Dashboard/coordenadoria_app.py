@@ -46,7 +46,6 @@ def _menu():
                 st.session_state["coord_pagina"] = nome
                 st.session_state["rac_aeronave_selecionada"] = None
                 st.session_state["rac_montagem_selecionada"] = None
-                st.session_state["venc_area"] = None
                 st.rerun()
 
 

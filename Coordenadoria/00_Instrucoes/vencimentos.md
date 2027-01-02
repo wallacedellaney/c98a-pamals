@@ -149,35 +149,18 @@ Mesma lógica do TMOT (Hora = timedelta ou "HH:MM" texto; Pouso = número puro o
 
 `extrair_vencimentos_operadores.py` lê os arquivos salvos em `01_Bases_Originais/Vencimentos/Operadores/<OPERADOR>/` (registrados manualmente no dicionário `REGISTRO` do script — atualizar ali quando buscar um arquivo novo) e gera `02_Dados_Tratados/base_vencimentos_operadores.xlsx`, aba **Operadores**: operador, mês de origem, arquivo de origem, seção da planilha (referência), especialidade, nomenclatura, PN, SN, matrícula, tipo de vencimento, disponibilidade (valor e texto), data de vencimento, vencido.
 
-## Site — o que foi pedido (Wallace)
+## Correções de leitura de 02/01/2027
 
-* Dividir em 3 partes: vencimento por hora, por pouso, por calendário.
-* Em cada parte, uma **linha do tempo arrastável** — um filtro de intervalo (slider) pra selecionar uma faixa de horas/pousos/dias e ver só os itens naquela faixa.
-* A parte "Operadores" fica de fora por enquanto (fonte ainda não definida) — só um card clicável reservando o lugar.
+* **BACO escreve "78:30" horas com o formato de minutos** (`[mm]:ss`), e o valor entrava como 1,3 h. `vencimentos_parse.valor_da_celula` desfaz isso pelo formato da célula.
+* **SN que o Excel vira data:** "2685-5" chegava como maio de 2685 (TMOT, BANT e CLA). `vencimentos_parse.codigo` volta ao texto.
+* **BAMN:** a lista numerada de pedidos depois da relação ("1", "2") repetia itens antigos e saiu. A leitura do `.ods` usa `diagonal_parse.ler_matriz`.
 
-## Filtro inicial da aba Operadores (2026-07-16)
+## Tela (refeita em 02/01/2027)
 
-Pedido do Wallace: ajustar o filtro inicial (o padrão ao abrir a tela, não
-trava — tudo continua editável) das 3 abas (Por hora/Por pouso/Por
-calendário) dentro de Vencimentos → Operadores:
+Por base e avião, sem menu no meio: o que venceu, o que vence logo (100 h, 50 pousos ou 3 meses) e o que precisa conferir. Cálculo em `data/vencimentos.py`, desenho em `components/vencimentos/`, testes em `tests/test_vencimentos.py`. A ficha do avião no Dashboard mostra o resumo (`por_aviao`).
 
-1. **Aeronave**: só as aeronaves **dentro do contrato** vêm pré-selecionadas
-   (cruzando `matricula` com `rac_aeronaves["contrato"]`, mesmo campo usado
-   no RAC/Dashboard Geral) — as fora do contrato ficam de fora do padrão,
-   mas dá pra adicionar de volta no multiselect.
-2. **Situação**: só **Vencido** e **Próximo** vêm marcados por padrão — os
-   outros valores possíveis (`Ok`, `Condição`, `Não instalado`, `Não
-   aplicável`, ver seção "Tipos de vencimento especiais" acima) ficam fora
-   do padrão, mas continuam no multiselect pra quem quiser ver.
-3. **Nomenclatura — checkbox "Ocultar motor/hélice"** (marcado por padrão):
-   esconde itens de motor/hélice, já cobertos pela página **Motores**.
-   Confirmado com o Wallace que é por **conteúdo** (não só início do texto)
-   — por isso "BERÇO DO MOTOR" também entra (contém "MOTOR"), mesmo não
-   começando com o termo. Termos usados (`TERMOS_MOTOR_HELICE_OCULTOS` em
-   `vencimentos.py`): DISK, ANEL DO, ENGI, MOTOR, HUB, IMPELLER, HÉLICE, KIT
-   HSI. **"ENGI" (não "ENGINE")** de propósito — a nomenclatura
-   `RING AY-ENGI` vem truncada na própria fonte (falta o "NE" final), e sem
-   isso esse item não seria escondido. `RING SNAP – ANEL FRENO` (peça de
-   freio) fica de fora do padrão de propósito — não contém nenhum desses
-   termos. 131 dos 780 itens da base (na conferência de 2026-07-16) batem
-   com algum termo.
+* **Base e TMOT na mesma linha** quando é a mesma série e o mesmo tipo de prazo. Peça com várias inspeções (motor, bateria) só casa se os prazos forem próximos.
+* **Vale a lista da base em que o avião está**; se ela não o lista, a da outra base, com o nome dela (a mesma regra da diagonal).
+* **Conferir** junta o que não dá para afirmar: data e prazo que não batem; uma fonte diz vencido e a outra em dia; vencido há mais de um ano fora da parada longa (falta de baixa ou extensão de prazo); item de um motor que já não está no avião. Data errada na base é resolvida pela do TMOT.
+* **Motor e hélice** ficam recolhidos (pedido do Wallace de 16/07/2026: já estão na tela Motores), mas entram na conta.
+* As listas completas, com tudo o que está em dia, ficam no fim da tela.
