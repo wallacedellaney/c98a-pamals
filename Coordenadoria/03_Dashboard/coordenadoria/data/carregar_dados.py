@@ -70,6 +70,25 @@ def carregar_emergencias_completas():
     return _ler_excel(str(EMERGENCIAS_005), mtime, sheet_name="Prazos das emergências", header=None, skiprows=2), buscada
 
 
+@st.cache_data
+def _ler_atualizacoes_vee_one(caminho_str, mtime):
+    from coordenadoria.data.enumeradas import ler_atualizacoes
+
+    abas = ("Histórico de Atualizações Vee O", "Atualização Vee One - Atual")
+    return ler_atualizacoes(pd.concat([pd.read_excel(caminho_str, engine="calamine", sheet_name=aba, header=None) for aba in abas]))
+
+
+def carregar_atualizacoes_vee_one():
+    """Histórico do que a VEE ONE informou em cada emergência (DPE e texto), para
+    os movimentos da ficha. Se as abas mudarem de nome, a ficha fica sem eles."""
+    if not EMERGENCIAS_005.exists():
+        return {}
+    try:
+        return _ler_atualizacoes_vee_one(str(EMERGENCIAS_005), EMERGENCIAS_005.stat().st_mtime)
+    except (ValueError, KeyError):
+        return {}
+
+
 def carregar_tratamentos():
     """Tratamentos que o Wallace informa na conversa (ver 00_Instrucoes/painel_frota.md)."""
     caminho = DASHBOARD_ROOT / "01_Bases_Originais" / "Tratamento" / "tratamento_emergencias.json"

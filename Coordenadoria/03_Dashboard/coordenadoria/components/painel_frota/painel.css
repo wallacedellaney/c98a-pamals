@@ -100,6 +100,10 @@ button.linha:hover { background: #ffffff0a; } button.linha[aria-pressed=true] { 
 .peca > summary > span:first-child::before { content: ""; position: absolute; left: 3px; top: .45em; border: 5px solid transparent; border-left: 7px solid var(--suave); }
 .peca[open] > summary > span:first-child::before { left: 1px; top: .55em; border: 5px solid transparent; border-top: 7px solid var(--suave); } .peca > summary b { font-weight: 400; } .peca > summary small { display: block; font-size: 13px; color: var(--suave); } .peca > summary .tom { white-space: nowrap; font-weight: 700; }
 .peca[open] > summary b { font-weight: 700; } .peca > div { padding: 2px 0 14px 18px; font-size: 14px; overflow-wrap: anywhere; } .peca > div > p { margin-top: 8px; }
+.n { display: inline-block; min-width: 24px; padding: 0 5px; margin-right: 4px; border-radius: 5px; text-align: center; font-weight: 700; color: var(--noite); background: var(--cor); }
+.peca > summary .coment { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 3px; color: var(--tinta); } .peca[open] > summary .coment { display: none; }
+.contagem { max-width: 90ch; margin-bottom: 4px; } .so-rac { margin-top: 20px; } .peca h6 { margin: 14px 0 4px; font-size: 14px; font-weight: 700; }
+.mov { list-style: none; margin: 0; padding: 0 8px 0 0; max-height: 340px; overflow-y: auto; scrollbar-color: #4a5c69 transparent; } .mov li { border-left: 3px solid var(--cor); padding: 0 0 0 10px; margin-bottom: 10px; }
 .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px 14px; margin: 8px 0 0; } .campos dt { font-size: 13px; color: var(--suave); } .campos dd { margin: 0; }
 .vencida { color: var(--vermelho); } .falta { color: var(--lilas); }
 summary { cursor: pointer; color: var(--suave); margin-top: 4px; font-size: 14px; } details p { margin-top: 6px; }

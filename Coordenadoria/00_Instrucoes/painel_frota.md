@@ -30,16 +30,17 @@ Substituiu o Dashboard antigo (totais e gráficos sem clique).
 
 O menu das telas fica no topo desde 01/01/2027 (`_menu()` em `coordenadoria_app.py`); antes ficava no fim da página.
 
-## O que falta (RAC), por VEE ONE e FAB
+## Emergências numeradas (a diária manda na quantidade)
 
-Regra do Wallace (01/01/2027): **peça da VEE ONE segue a planilha de emergências; peça da FAB segue a RAC.** Cálculo em `data/faltas.py`.
+Regra do Wallace (01/01/2027, substitui "FAB segue a RAC" do mesmo dia): **a diária, que vem do SILOMS, diz quantas emergências param o avião; a planilha de emergências diz quais são, se é VEE ONE ou FAB e como estão; a RAC só confere.** Cálculo em `data/enumeradas.py`, testes em `tests/test_enumeradas.py`.
 
-* Cada item da RAC procura a emergência nesta ordem: mesmo avião e PN na planilha; número no SILOMS que acompanha a RAC; mesmo nome com **PN alternado**, só quando há uma única peça com esse nome dos dois lados (a ficha avisa qual é o outro PN).
-* Dono: provedor "VEE ONE" na planilha é VEE ONE; PAMA-SP, PAMA-LS e ATM são FAB; sem emergência na planilha, "Sem provedor definido".
-* Peça da VEE ONE com baixa na planilha e ainda na RAC não conta como falta: vai para "Ainda na RAC, mas já com baixa na planilha" e para a página "O que não bate". Normalmente falta encerrar no SILOMS. Peça da FAB nessa situação continua na falta, com o aviso.
-* AIFP ou IPLR da VEE ONE aberta na planilha conta como falta mesmo que a RAC não liste.
-* As demais emergências abertas que a RAC não lista vão para o bloco de baixo. ANCE ali é normal (não para o avião); AIFP e IPLR levam aviso.
-* Sem nada achado, a ficha diz isso e sugere conferir com a base.
+* **Lista:** AIFP e IPLR abertas no SILOMS, numeradas, VEE ONE primeiro e, em cada dono, as com baixa no fim. A que já tem baixa na planilha entra na lista, porque a diária ainda a conta, mas não soma nas abertas e mostra o comentário sem precisar clicar.
+* **Conta:** soma AIFP e IPLR da ocorrência da diária e compara com a lista: "bate com a diária", "falta achar N" ou "N a mais que a diária". Sem número na diária, a ficha avisa. Em 31/12/2026, 2726, 2729, 2730 e 2740 batiam; 2721 tinha 1 a mais e no 2734 faltava 1.
+* **Dono:** provedor "VEE ONE" na planilha é VEE ONE; PAMA-SP, PAMA-LS e ATM são FAB; vazio é "Sem provedor definido".
+* **ANCE** fica em bloco próprio, porque não para o avião.
+* **RAC:** cada emergência diz se a RAC também lista a peça (`montar_faltas` em `data/faltas.py` casa pelo PN, pelo número no SILOMS ou pelo nome, quando o PN é alternado). O que só a RAC lista fica recolhido no fim. Peça da VEE ONE que a planilha baixou e a RAC ainda lista continua em "O que não bate".
+* **Movimentos:** abertura, notas da coordenadoria (separadas pela assinatura "Nome dd/mm/aa"), baixa e, na VEE ONE, cada mudança de DPE e o que a empresa escreveu, lidos das abas "Histórico de Atualizações Vee O" e "Atualização Vee One - Atual". A data da VEE ONE é a da planilha em que a informação apareceu.
+* **O que a planilha atual perdeu:** quando o texto ou a DPE da VEE ONE some da aba principal, a ficha usa o último do histórico e diz de quando é.
 
 ## Histórico do avião
 

@@ -3,7 +3,12 @@ const GRUPOS = [
   ["vermelho", "sem data", (a) => cor(a) === "vermelho"], ["ardosia", "em montagem ou parada longa", (a) => cor(a) === "ardosia"],
 ];
 const ANTIGA = 60; // dias em aberto a partir dos quais a falta de registro já não parece só atraso
+const DONOS = [["VEE ONE", "VEE ONE", "ciano"], ["FAB", "FAB", "ambar"], ["", "Sem provedor definido", "lilas"]];
+// "1 VEE ONE, 6 FAB": só quem tem emergência aberta.
+const porQuem = (donos) => DONOS.filter(([d]) => donos[d]).map(([d, nome]) => `${donos[d]} ${d ? nome : "sem provedor"}`).join(", ");
 const ALERTAS = [
+  ["ambar", "AIFP e IPLR abertas", (a) => !a.longa && a.lista.conta.abertas > 0, (l) => l.reduce((s, a) => s + a.lista.conta.abertas, 0),
+    (l) => `${porQuem(Object.fromEntries(DONOS.map(([d]) => [d, l.reduce((s, a) => s + a.lista.conta.donos[d], 0)])))}, sem contar a montagem`],
   ["ciano", "voltam em até 7 dias", (a) => a.dpeDias !== null && a.dpeDias >= 0 && a.dpeDias <= 7],
   ["vermelho", "com informação que não fecha", (a) => a.naoFecha],
   ["ambar", "com motor em atenção", (a) => a.motorAtencao],
@@ -68,9 +73,14 @@ function encaixar(raiz, H) {
 
 function sinais(a) {
   const m = a.motor, s = [];
-  const { falta, baixadas } = a.falta, conta = DONOS.map(([d, nome]) => [falta.filter((i) => i.dono === d).length, d ? nome : "sem provedor"]).filter(([n]) => n);
-  s.push(falta.length ? `${falta.length === 1 ? "falta 1" : `faltam ${falta.length}`}: ${conta.length === 1 ? conta[0][1] : conta.map(([n, nome]) => `${n} ${nome}`).join(", ")}` : a.nEmergencias ? plural(a.nEmergencias, "emergência", "emergências") : "sem emergência");
-  if (baixadas.length) s.push(`${baixadas.length} na RAC já com baixa`);
+  const { conta, outras, soRac } = a.lista;
+  const unico = DONOS.find(([d]) => conta.donos[d] === conta.abertas);
+  if (conta.abertas) s.push(`${plural(conta.abertas, "emergência", "emergências")}${unico ? `, ${unico[0] || "sem provedor"}` : `: ${porQuem(conta.donos)}`}`);
+  if (conta.baixas) s.push(`${conta.baixas} já com baixa`);
+  if (outras.length) s.push(`${outras.length} ANCE`);
+  if (soRac.length) s.push(`${plural(soRac.length, "peça", "peças")} só na RAC`);
+  if (!s.length) s.push("sem emergência");
+  if (conta.cor === "vermelho") s.push(`<span class="tom vermelho">${esc(conta.resultado)}</span>`);
   if (a.naoFecha) s.push('<span class="tom vermelho">não fecha</span>');
   if (a.motorAtencao) s.push(`<span class="tom ambar">${esc(m.falta ? "falta motor" : m.evento || (m.saldo != null ? `motor com ${num(m.saldo)} h` : "motor em atenção"))}</span>`);
   if (a.semRegistro.length) s.push(`<span class="tom lilas">${a.semRegistro.length} sem registro, ${a.semRegistro.length > 1 ? "até " : ""}${plural(a.semRegistro[0], "dia", "dias")}</span>`);
@@ -94,33 +104,48 @@ function base(b, p, e, apaga) {
     <p class="nota">${esc(notas.join(". "))}${notas.length ? "." : ""}</p></section>`;
 }
 
-// O corpo que abre ao clicar na peça: quem entrega, datas, DPE da empresa e tratamento, ou o aviso de que nada foi achado.
+const COR_QUEM = { "VEE ONE": "ciano", SILOMS: "ardosia", Planilha: "verde" };
+// Andamento da emergência, do mais novo para o mais antigo. Só a abertura não conta como movimento.
+function movimentos(e) {
+  if (e.movimentos.length < 2) return "";
+  return `<h6>Movimentos</h6>${e.provedor === "VEE ONE" ? '<p class="obs">Nas linhas da VEE ONE, a data é a da planilha em que a informação apareceu.</p>' : ""}
+    <ol class="mov" tabindex="0" aria-label="Movimentos da emergência ${esc(e.numero)}">${e.movimentos.map((m) => `<li class="${COR_QUEM[m.quem] ?? "lilas"}"><span class="suave">${esc(m.data) || "sem data"}</span> <b class="tom">${esc(m.quem)}</b><br>${esc(m.texto)}</li>`).join("")}</ol>`;
+}
+
+// O corpo que abre ao clicar na peça: quem entrega, datas, DPE da empresa, tratamento e movimentos, ou o aviso de que nada foi achado.
 function detalhe(i) {
   const campo = (rotulo, valor) => valor ? `<div><dt>${rotulo}</dt><dd>${valor}</dd></div>` : "";
   return `${i.nota ? `<p class="obs">${esc(i.nota)}</p>` : ""}${i.emgs.map((e) => {
-    const textos = [["Coordenadoria", e.coord], ["VEE ONE", e.empresa], ["SILOMS", e.obs]].filter(([, t]) => t && t !== e.tratamento);
-    return `<dl class="campos">${campo("Emergência", esc(e.numero))}${campo("Tipo", esc(e.tipo))}${campo("Provedor", esc(e.provedor) || "não informado")}${campo("Situação no SILOMS", esc(e.situacao))}${campo("Aberta em", e.abertura ? `${esc(e.abertura)}${e.dias == null ? "" : `<br><span class="suave">há ${plural(e.dias, "dia", "dias")}</span>`}` : "")}${campo("Prazo", e.prazo ? `<span class="${e.vencida && !e.baixa ? "vencida" : ""}">${esc(e.prazo)}</span>` : "")}${campo(e.provedor === "VEE ONE" ? "DPE da empresa" : "DPE", esc(e.dpe) || "não informada")}${campo("Baixa na planilha", esc(e.baixa))}</dl>
-      <p>${e.tratamento ? `<b>Tratamento:</b> ${esc(e.tratamento)}${e.fonte ? ` <span class="suave">(${esc(e.fonte)})</span>` : ""}` : '<b class="falta">Sem registro de tratamento.</b>'}</p>${textos.length ? `<details><summary>Ver tudo que foi escrito</summary>${textos.map(([q, t]) => `<p><span class="suave">${q}:</span> ${esc(t)}</p>`).join("")}</details>` : ""}`;
+    const dpe = esc(e.dpe) || (e.dpeAntes ? `${esc(e.dpeAntes)}<br><span class="suave">última informada; saiu da planilha atual</span>` : "não informada");
+    return `<dl class="campos">${campo("Emergência", esc(e.numero))}${campo("Tipo", esc(e.tipo))}${campo("Provedor", esc(e.provedor) || "não informado")}${campo("Situação no SILOMS", esc(e.situacao))}${campo("Aberta em", e.abertura ? `${esc(e.abertura)}${e.dias == null ? "" : `<br><span class="suave">há ${plural(e.dias, "dia", "dias")}</span>`}` : "")}${campo("Informada em", esc(e.informada))}${campo("Prazo", e.prazo ? `<span class="${e.vencida && !e.baixa ? "vencida" : ""}">${esc(e.prazo)}</span>` : "")}${campo(e.provedor === "VEE ONE" ? "DPE da empresa" : "DPE", dpe)}${campo("Baixa na planilha", esc(e.baixa))}${campo("Na RAC", i.naRac == null ? "" : i.naRac ? "sim" : "não lista")}</dl>
+      <p>${e.tratamento ? `<b>${e.baixa ? "Comentário da baixa" : "Tratamento"}:</b> ${esc(e.tratamento)}${e.fonte ? ` <span class="suave">(${esc(e.fonte)})</span>` : ""}` : `<b class="falta">${e.baixa ? "Baixa sem comentário na planilha." : "Sem registro de tratamento."}</b>`}</p>${e.obs && e.obs !== e.tratamento ? `<p><span class="suave">Observação no SILOMS:</span> ${esc(e.obs)}</p>` : ""}${movimentos(e)}`;
   }).join("")}`;
 }
 
-const peca = (i) => `<details class="peca"><summary><span><b>${esc(i.item)}</b><small>${esc(i.pn)}${i.qtd > 1 ? `, ${i.qtd} un.` : ""}${i.emgs[0]?.dias != null ? `, aberta há ${plural(i.emgs[0].dias, "dia", "dias")}` : ""}</small></span><span class="tom ${i.cor}">${esc(i.rotulo)}</span></summary><div>${detalhe(i)}</div></details>`;
+// O último comentário fica à vista na lista (pedido do Wallace para as que já têm baixa); o do SILOMS só diz "expedido".
+function comentario(e) {
+  const t = e && e.fonte !== "SILOMS" ? e.tratamento : "";
+  return t ? `<small class="coment">${esc(t)}</small>` : e?.baixa ? '<small class="coment">Baixa sem comentário na planilha.</small>' : "";
+}
 
-const DONOS = [["VEE ONE", "VEE ONE", "ciano"], ["FAB", "FAB", "ambar"], ["", "Sem provedor definido", "lilas"]];
+const peca = (i) => `<details class="peca"><summary><span><b>${i.n ? `<span class="n">${i.n}</span> ` : ""}${esc(i.item)}</b><small>${esc([i.emgs[0]?.tipo, i.emgs[0]?.numero, i.pn && `PN ${i.pn}`, i.qtd > 1 ? `${i.qtd} un.` : "", i.emgs[0]?.dias != null ? `aberta há ${plural(i.emgs[0].dias, "dia", "dias")}` : ""].filter(Boolean).join(", "))}</small>${comentario(i.emgs[0])}</span><span class="tom ${i.cor}">${esc(i.rotulo)}</span></summary><div>${detalhe(i)}</div></details>`;
 
 function porDono(lista) {
   return `<div class="donos">${DONOS.map(([dono, nome, c]) => {
     const l = lista.filter((i) => i.dono === dono), baixas = l.filter((i) => i.emgs[0]?.baixa).length;
-    return l.length ? `<div class="${c}"><h6><b class="tom">${l.length}</b> ${nome}${baixas ? ` <span class="suave">${baixas === l.length ? "todas já com baixa" : `${baixas} já com baixa`}</span>` : ""}</h6>${l.slice(0, 10).map(peca).join("")}${l.length > 10 ? `<details class="mais"><summary>Ver mais ${l.length - 10}</summary>${l.slice(10).map(peca).join("")}</details>` : ""}</div>` : "";
+    return l.length ? `<div class="${c}"><h6><b class="tom">${l.length - baixas}</b> ${nome}${baixas ? ` <span class="suave">e ${baixas} já com baixa</span>` : ""}</h6>${l.slice(0, 10).map(peca).join("")}${l.length > 10 ? `<details class="mais"><summary>Ver mais ${l.length - 10}</summary>${l.slice(10).map(peca).join("")}</details>` : ""}</div>` : "";
   }).join("")}</div>`;
 }
 
-// Peça da VEE ONE segue a planilha de emergências; peça da FAB segue a RAC (Wallace, 01/01/2027).
-function oQueFalta(a, p) {
-  const { falta, baixadas, fora } = a.falta, n = baixadas.length;
-  return `<h5>O que falta</h5><p class="obs">VEE ONE pela planilha de emergências; FAB pela RAC${p.racDe ? ` de ${esc(p.racDe)}` : ""}.</p>${falta.length ? porDono(falta) : `<p>${fora.some((i) => i.nota) ? "A RAC não lista nada, mas há AIFP ou IPLR da FAB em aberto, logo abaixo." : "Nenhuma peça em falta."}</p>`}
-    ${n ? `<h5 class="segundo">Ainda na RAC, mas já com baixa na planilha</h5><p class="obs">A RAC lista ${n === 1 ? "esta peça" : `estas ${n} peças`} da VEE ONE como falta, mas a planilha de emergências já deu baixa. Não ${n === 1 ? "conta" : "contam"} no que falta.</p><div class="donos"><div class="ardosia">${baixadas.map(peca).join("")}</div></div>` : ""}
-    ${fora.length ? `<h5 class="segundo">Outras emergências abertas, fora da RAC</h5>${porDono(fora)}` : ""}`;
+// A diária (SILOMS) diz quantas são; a planilha de emergências diz quais e de quem; a RAC só confere (Wallace, 01/01/2027).
+function emergencias(a, p) {
+  const { conta: c, itens, outras, soRac } = a.lista;
+  const uma = itens.length === 1, como = !c.baixas ? (uma ? ", aberta" : ", todas abertas") : !c.abertas ? (uma ? ", já com baixa" : ", todas já com baixa") : `: ${plural(c.abertas, "aberta", "abertas")} e ${c.baixas} já com baixa`;
+  const achei = itens.length ? `Na planilha há ${itens.length}${como}.` : "Nenhuma AIFP ou IPLR na planilha.";
+  return `<h5>Emergências que param o avião</h5><p class="contagem">${c.diz ? `A diária diz <b>${esc(c.diz)}</b>. ` : ""}${achei}${c.resultado ? ` <b class="tom ${c.cor}">${esc(c.resultado[0].toUpperCase() + c.resultado.slice(1))}.</b>` : ""}${c.detalhe ? ` ${esc(c.detalhe)}` : ""}</p>
+    ${c.baixas ? `<p class="obs">As que já têm baixa na planilha seguem abertas no SILOMS, por isso a diária ainda pode contar com elas.</p>` : ""}${itens.length ? porDono(itens) : ""}
+    ${outras.length ? `<h5 class="segundo">ANCE abertas, que não param o avião</h5>${porDono(outras)}` : ""}
+    ${soRac.length ? `<details class="so-rac"><summary>${plural(soRac.length, "peça que só a RAC lista", "peças que só a RAC lista")}, sem AIFP ou IPLR aberta${p.racDe ? ` (RAC de ${esc(p.racDe)})` : ""}</summary><div class="donos"><div class="ardosia">${soRac.map(peca).join("")}</div></div></details>` : ""}`;
 }
 
 function fichaMotor(a) {
@@ -154,7 +179,7 @@ function ficha(a, p, aba) {
     ${a.mudancas.length ? `<p class="suave">A DPE mudou ${plural(a.mudancas.length - 1, "vez", "vezes")}: ${esc(a.mudancas.join(", "))}</p>` : ""}
     <div class="corpo"><div><div class="colunas"><div><h5>Motor</h5>${fichaMotor(a)}${m.faltaHelice ? "<br><b>Falta hélice</b>, segundo o RAC." : ""}${p.motoresDe && !m.trocado ? `<br><span class="suave">planilha de ${esc(p.motoresDe)}</span>` : ""}${m.comentario ? `<details><summary>Comentário da planilha</summary><p>${esc(m.comentario)}</p></details>` : ""}</div>
       <div><h5>Inspeções nos próximos ${p.horizonte} dias</h5>${a.eventos.length ? `<ul>${a.eventos.map((e) => `<li>${esc(e.quando)}${e.mensal ? " (só o mês)" : ""}: ${esc(e.motivo)}</li>`).join("")}</ul>` : a.parada && a.parada.semData ? "Parado sem data; a diagonal volta a valer depois da DPE." : a.semDiagonal ? "Nenhuma lançada na diagonal." : "Nenhuma nesse período."}${a.diagonalDe ? `<p class="suave">diagonal de ${esc(a.diagonalDe)}</p>` : ""}</div></div>
-    ${oQueFalta(a, p)}
+    ${emergencias(a, p)}
     <div class="acoes"><button class="acao" data-ir="Disponibilidade Diária">Histórico na diária</button><button class="acao" data-ir="RAC">RAC</button><button class="acao" data-ir="Diagonal de Manutenção">Diagonal completa</button><button class="acao" data-ir="Motores">Motores</button></div></div>${historico(a, aba, p)}</div></section>`;
 }
 

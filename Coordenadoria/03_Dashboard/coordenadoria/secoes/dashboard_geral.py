@@ -10,7 +10,8 @@ import streamlit as st
 from shared import horario
 from coordenadoria.components.painel_frota import painel_frota
 from coordenadoria.data.carregar_dados import (
-    carregar_comentarios_grupos, carregar_datas_fontes, carregar_emergencias_completas, carregar_tratamentos,
+    carregar_atualizacoes_vee_one, carregar_comentarios_grupos, carregar_datas_fontes, carregar_emergencias_completas,
+    carregar_tratamentos,
 )
 from coordenadoria.data.frota import montar_painel
 
@@ -35,7 +36,7 @@ def _ir_para(pagina, matricula, dados):
 def render(dados):
     tabela, _ = carregar_emergencias_completas()
     painel = montar_painel(dados, tabela, carregar_tratamentos(), horario.hoje_br(), carregar_datas_fontes(),
-                           carregar_comentarios_grupos())
+                           carregar_comentarios_grupos(), carregar_atualizacoes_vee_one())
     if painel is None:
         st.info("Nenhum relatório de disponibilidade carregado ainda.")
         return

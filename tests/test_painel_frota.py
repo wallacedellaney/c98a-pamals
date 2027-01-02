@@ -52,7 +52,7 @@ def aviao(p, mat):
 
 
 def emergencias(a):
-    return {e["numero"]: e for lista in a["falta"].values() for i in lista for e in i["emgs"]}
+    return {e["numero"]: e for parte in ("itens", "outras", "soRac") for i in a["lista"][parte] for e in i["emgs"]}
 
 
 class FaltaTest(unittest.TestCase):
@@ -63,8 +63,12 @@ class FaltaTest(unittest.TestCase):
                  "rac_pendencias": pd.DataFrame([{"matricula": "2709", "unidade": "6º ETA", "pn": pn, "nomenclatura": pn, "quantidade_faltante": 1}
                                                  for pn in rac], columns=["matricula", "unidade", "pn", "nomenclatura", "quantidade_faltante"]),
                  "montagem": {"siloms": pd.DataFrame(list(siloms))}}
-        a = aviao(f.montar_painel(dados, pd.DataFrame(list(linhas), columns=range(23)), {}, HOJE), "2709")
-        return {i["pn"]: i for i in a["falta"]["falta"]}, {i["pn"]: i for i in a["falta"]["fora"]}, a
+        tabela = pd.DataFrame(list(linhas), columns=range(23))
+        a = aviao(f.montar_painel(dados, tabela, {}, HOJE), "2709")
+        es, doc = cruzamento.ler_emergencias(tabela), faltas.ler_siloms(dados["montagem"]["siloms"])
+        r = a["rac"] = faltas.montar_faltas("2709", dados["rac_pendencias"].to_dict("records"), es, {e["numero"]: e for e in es}, doc,
+                                            lambda e: f._emergencia(e, {}, {s["numero"]: s["obs"] for s in doc}, HOJE), HOJE)
+        return {i["pn"]: i for i in r["falta"]}, {i["pn"]: i for i in r["fora"]}, a
 
     def linha(self, numero, pn, situacao="Providência tom", baixa=None, **extra):
         r = emg(numero, **extra)
@@ -86,7 +90,7 @@ class FaltaTest(unittest.TestCase):
             self.linha("111111111", "A1", baixa=pd.Timestamp(2026, 12, 29)),
             self.linha("222222222", "B2", situacao="Emg concluída", baixa=pd.Timestamp(2025, 1, 10)),
             self.linha("333333333", "C3", baixa=pd.Timestamp(2026, 12, 30), provedor="PAMA-LS")])
-        baixada, = a["falta"]["baixadas"]
+        baixada, = a["rac"]["baixadas"]
         self.assertEqual((baixada["pn"], baixada["rotulo"], "segue aberta no SILOMS" in baixada["nota"]), ("A1", "baixa em 29/12", True))
         self.assertEqual({k: i["rotulo"] for k, i in falta.items()}, {"B2": "sem emergência", "C3": "baixa em 30/12"})
 
@@ -103,9 +107,9 @@ class FaltaTest(unittest.TestCase):
 
     def test_pn_alternado_acha_pelo_nome_so_sem_duvida(self):
         def com_nome(pares, linhas):
-            dados = {"disp_aeronaves": diaria(("2709", "6º ETA", "II", "HSI", pd.Timestamp(2027, 1, 8))), "disp_relatorios": pd.DataFrame(),
-                     "rac_pendencias": pd.DataFrame([{"matricula": "2709", "unidade": "", "pn": pn, "nomenclatura": n, "quantidade_faltante": 1} for pn, n in pares])}
-            return aviao(f.montar_painel(dados, pd.DataFrame(linhas, columns=range(23)), {}, HOJE), "2709")["falta"]
+            dados = {"rac_pendencias": pd.DataFrame([{"matricula": "2709", "unidade": "", "pn": pn, "nomenclatura": n, "quantidade_faltante": 1} for pn, n in pares])}
+            es = cruzamento.ler_emergencias(pd.DataFrame(linhas, columns=range(23)))
+            return faltas.montar_faltas("2709", dados["rac_pendencias"].to_dict("records"), es, {}, [], lambda e: e, HOJE)
         fcu = self.linha("111111111", "3244809-1", item="FUEL CONTROL,MAIN,TU")
         rac = com_nome([("3122678-04", "FUEL CONTROL UNIT")], [fcu])
         self.assertEqual((rac["falta"][0]["dono"], "3244809-1" in rac["falta"][0]["nota"], rac["fora"]), ("VEE ONE", True, []))
@@ -131,6 +135,32 @@ class FaltaTest(unittest.TestCase):
     def test_expedido_no_siloms_nao_conta_como_sem_tratamento(self):
         _, _, a = self.falta([], [self.linha("111111111", "A1", situacao="Expedido total"), self.linha("222222222", "B2")])
         self.assertEqual((a["nEmergencias"], len(a["semRegistro"])), (2, 1))
+
+
+class ListaNaFichaTest(unittest.TestCase):
+    """A diária diz quantas são; a planilha enumera; o que a VEE ONE escreveu volta do histórico."""
+
+    def test_ficha_junta_diaria_planilha_rac_e_historico(self):
+        linhas = [emg("111111111", mat="2721"), emg("222222222", mat="2721", provedor="PAMA-SP"), emg("333333333", mat="2721", tipo="ANCE")]
+        for linha, pn in zip(linhas, ("A1", "B2", "C3")):
+            linha[3] = pn
+        rac = pd.DataFrame([{"matricula": "2721", "unidade": "", "pn": pn, "nomenclatura": pn, "quantidade_faltante": 1} for pn in ("A1", "Z9")])
+        a = aviao(f.montar_painel({"disp_aeronaves": diaria(("2721", "6º ETA", "IS", "Agd 03 AIFP", None)), "disp_relatorios": pd.DataFrame(),
+                                   "rac_pendencias": rac}, pd.DataFrame(linhas, columns=range(23)), {}, HOJE,
+                                  atualizacoes={"111111111": [(date(2026, 12, 17), "20/12/2026", "Enviada na AWB 127")]}), "2721")
+        lista = a["lista"]
+        self.assertEqual((lista["conta"]["diz"], lista["conta"]["donos"], lista["conta"]["resultado"]),
+                         ("3 AIFP", {"VEE ONE": 1, "FAB": 1, "": 0}, "falta achar 1"))
+        self.assertEqual([(i["n"], i["naRac"]) for i in lista["itens"]], [(1, True), (2, False)])
+        self.assertEqual([i["pn"] for i in lista["soRac"]], ["Z9"])
+        e = lista["itens"][0]["emgs"][0]
+        self.assertEqual((e["tratamento"], e["fonte"]), ("Enviada na AWB 127", "VEE ONE, planilha de 17/12/2026"))
+        self.assertEqual([m["texto"] for m in e["movimentos"]], ["DPE informada: 20/12/2026", "Enviada na AWB 127"])
+        self.assertEqual(len(a["semRegistro"]), 2)
+
+    def test_contagem_sai_dos_avisos_porque_a_lista_ja_mostra(self):
+        a = aviao(painel([("2721", "6º ETA", "IS", "Agd 03 AIFP", pd.Timestamp(2027, 1, 20))], emergencias=[emg(mat="2721", dpe=pd.Timestamp(2027, 1, 8))]), "2721")
+        self.assertEqual((a["fatos"], a["naoFecha"]), ([], True))
 
 
 class PainelTest(unittest.TestCase):

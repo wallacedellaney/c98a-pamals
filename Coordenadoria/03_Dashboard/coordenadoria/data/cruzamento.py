@@ -68,7 +68,7 @@ def ler_emergencias(tabela):
             continue
         dpe = _data(r[14])
         itens.append({"numero": _matricula(r[2]), "pn": _texto(r[3]), "item": _texto(r[4]), "situacao": _texto(r[7]), "aeronave": _matricula(r[6]),
-                      "tipo": _texto(r[8]), "abertura": _data(r[9]), "prazo": _data(r[13]), "dpe": dpe,
+                      "tipo": _texto(r[8]), "abertura": _data(r[9]), "informada": _data(r[10]), "prazo": _data(r[13]), "dpe": dpe,
                       "siloms_aberta": "conclu" not in _texto(r[7]).lower(), "baixa": _texto(r[15]),
                       "provedor": _texto(r[22]) or "Sem provedor", "coord": _texto(r[20]), "empresa": _texto(r[21])})
     return itens

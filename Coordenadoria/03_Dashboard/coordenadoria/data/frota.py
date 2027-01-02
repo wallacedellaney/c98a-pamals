@@ -12,7 +12,7 @@ from datetime import date, timedelta
 
 import pandas as pd
 
-from coordenadoria.data import cruzamento, faltas
+from coordenadoria.data import cruzamento, enumeradas, faltas
 from coordenadoria.data.historico import montar_historico
 from coordenadoria.data.cruzamento import VOANDO, _data, _matricula, _texto
 
@@ -25,8 +25,6 @@ BASES = {
 }
 LONGAS = {"IP", "AD"}
 DIAS_MOTOR, HORAS_MOTOR = 90, 100
-# "Wallace 30/12/26." assina; "Em 29/12/26 a empresa..." é texto corrido.
-RE_ASSINATURA = re.compile(r"(?!Em |Até |Desde |Dia |No )[A-ZÀ-Ú][a-zà-ú]+ \d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?\.?(?=\s*(?:$|[A-ZÀ-Ú\"]))")
 
 
 def _br(d, ano=True):
@@ -43,7 +41,7 @@ def _num(v):
 
 def ultima_nota(texto):
     """Última anotação assinada ("... Wallace 31/12/26.") da coluna da coordenadoria."""
-    fins = [m.end() for m in RE_ASSINATURA.finditer(texto)]
+    fins = [m.end() for m in enumeradas.RE_ASSINATURA.finditer(texto)]
     if fins and len(texto) - fins[-1] < 3:
         fins.pop()
     return texto[fins[-1]:].strip(" .;") + ("." if texto.rstrip().endswith(".") else "") if fins else texto
@@ -59,7 +57,7 @@ def _tratamentos(registro):
     return por_chave
 
 
-def _emergencia(e, tratamentos, obs_siloms, hoje):
+def _emergencia(e, tratamentos, obs_siloms, hoje, atualizacoes=None):
     situacao = faltas.situacao_completa(e["situacao"])
     obs = e.get("obs") or obs_siloms.get(e["numero"], "")
     if e["numero"] in tratamentos:
@@ -67,7 +65,7 @@ def _emergencia(e, tratamentos, obs_siloms, hoje):
     elif e["coord"]:
         texto, fonte = ultima_nota(e["coord"]), "planilha"
     elif e["empresa"]:
-        texto, fonte = e["empresa"], "VEE ONE"
+        texto, fonte = e["empresa"], "VEE ONE" + (f", planilha de {e['empresaDe']}" if e.get("empresaDe") else "")
     elif "TCTR" in obs.upper():  # nota da coordenação; o resto das observações só diz quem pediu
         texto, fonte = obs, "SILOMS"
     elif situacao.startswith("Expedido"):
@@ -76,12 +74,12 @@ def _emergencia(e, tratamentos, obs_siloms, hoje):
         texto, fonte = "", ""
     baixa = _data(e["baixa"])
     return {"numero": e["numero"], "tipo": e["tipo"], "provedor": e["provedor"], "situacao": situacao,
-            "abertura": _br(e["abertura"]) if e.get("abertura") else "",
+            "abertura": _br(e["abertura"]) if e.get("abertura") else "", "informada": _br(e["informada"]) if e.get("informada") else "",
             # Dias em aberto; com baixa, não conta mais.
             "dias": (hoje - e["abertura"]).days if e.get("abertura") and not e["baixa"] else None, "baixa": _br(baixa) if baixa else e["baixa"],
             "prazo": _br(e["prazo"]) if e["prazo"] else "", "vencida": bool(e["prazo"] and e["prazo"] < hoje),
-            "dpe": _br(e["dpe"]) if e["dpe"] else "", "tratamento": texto, "fonte": fonte,
-            "coord": e["coord"], "empresa": e["empresa"], "obs": obs}
+            "dpe": _br(e["dpe"]) if e["dpe"] else "", "dpeAntes": e.get("dpeAntes", ""), "tratamento": texto, "fonte": fonte,
+            "obs": obs, "movimentos": enumeradas.movimentos(e, atualizacoes or {})}
 
 
 def _diagonal_do_aviao(diagonal, mat, sigla, hoje):
@@ -194,8 +192,9 @@ def _semanas(avioes):
     return semanas
 
 
-def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos=None):
-    """Dicionário pronto para virar JSON, ou None sem nenhuma diária."""
+def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos=None, atualizacoes=None):
+    """Dicionário pronto para virar JSON, ou None sem nenhuma diária. "atualizacoes"
+    é o histórico da VEE ONE (enumeradas.ler_atualizacoes)."""
     aeronaves = dados.get("disp_aeronaves")
     if _vazia(aeronaves):
         return None
@@ -209,6 +208,7 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos
         do_dia = relatorios[pd.to_datetime(relatorios["data_referencia"]).dt.date == ultimo]
         resumo = do_dia.iloc[-1].to_dict() if len(do_dia) else {}
     emergencias = cruzamento.ler_emergencias(tabela_emergencias) if not _vazia(tabela_emergencias) else []
+    emergencias = enumeradas.completar(emergencias, atualizacoes or {})
     _, achados = cruzamento.cruzar(dias, resumo, emergencias, hoje)
     abertas = cruzamento.abertas(emergencias)
     tratamentos = _tratamentos(registro)
@@ -220,8 +220,12 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos
     obs_siloms = {s["numero"]: s["obs"] for s in siloms if s["obs"]}
     por_numero = {e["numero"]: e for e in emergencias}
 
+    prontas = {}
+
     def formatar(e):
-        return _emergencia(e, tratamentos, obs_siloms, hoje)
+        if e["numero"] not in prontas:
+            prontas[e["numero"]] = _emergencia(e, tratamentos, obs_siloms, hoje, atualizacoes)
+        return prontas[e["numero"]]
     historico = montar_historico(dias, emergencias, registro, grupos, hoje)
     bases = {}
     for mat, a in dias[ultimo].items():
@@ -233,6 +237,8 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos
             "ini": 0, "fim": HORIZONTE if sem_data else min((dpe - hoje).days + 1, HORIZONTE), "semData": sem_data}
         linhas, outra = _diagonal_do_aviao(diagonal, mat, sigla, hoje)
         faltam = pendencias.get(mat, [])
+        confere = faltas.montar_faltas(mat, faltam, emergencias, por_numero, siloms, formatar, hoje)
+        na_rac = None if _vazia(rac) else confere["falta"] + confere["baixadas"]
         motor = motor_do_aviao(dados, mat, [_texto(p["nomenclatura"]) for p in faltam], hoje, trocados.get(mat))
         meus = [formatar(e) for e in abertas if e["aeronave"] == mat]
         datas, desde = ([], None) if voando else cruzamento.adiamentos(dias, mat, ultimo)
@@ -248,12 +254,13 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos
             "diagonalDe": outra, "semDiagonal": not linhas, "motor": motor,
             "motorAtencao": not longa and em_atencao(motor, a["ocorrencia"]),
             "naoFecha": not longa and any(x["regra"] in cruzamento.GRAVES for x in fatos),
-            "fatos": [{"fato": x["fato"]} for x in fatos if x["regra"] not in ("dpe-adiada", "sem-dpe")],
+            # A contagem já aparece na lista numerada.
+            "fatos": [{"fato": x["fato"]} for x in fatos if x["regra"] not in ("dpe-adiada", "sem-dpe", "contagem")],
             "nEmergencias": len(meus), # Dias em aberto de cada emergência sem nada escrito, da mais antiga para a mais nova.
             "semRegistro": [] if longa else sorted((e["dias"] or 0 for e in meus if not e["tratamento"]), reverse=True),
             "tratamento": list(tratamentos[mat]) if mat in tratamentos else None,
             "historico": historico.get(mat, []),
-            "falta": faltas.montar_faltas(mat, faltam, emergencias, por_numero, siloms, formatar, hoje),
+            "lista": enumeradas.enumerar(mat, a["ocorrencia"], emergencias, na_rac, formatar, hoje, voando),
         })
     fontes = fontes or {}
     datas = fontes.get("datas", {})
