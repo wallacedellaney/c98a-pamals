@@ -136,7 +136,7 @@ def carregar_vencimentos():
     if not caminho.exists():
         return pd.DataFrame(), None
     mtime = caminho.stat().st_mtime
-    tmot = _ler_excel(str(caminho), mtime, sheet_name="TMOT")
+    tmot = _ler_excel(str(caminho), mtime, sheet_name="TMOT", dtype={"matricula": str, "pn": str, "sn": str})
     return tmot, mtime
 
 

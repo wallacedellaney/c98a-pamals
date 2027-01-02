@@ -70,15 +70,33 @@ def _classificar_disponibilidade(valor):
     return "Desconhecido", None, str(valor)
 
 
+CABECALHO = ["DISPONIBILIDADE", "DATAVENC", "INSPEÇÃO", "PN", "SN", "MATRÍCULA", "OPERADOR", "NOMENCLATURADOITEM"]
+
+
+def _posicoes(ws):
+    """(linha do cabeçalho, coluna de cada campo). Pelo nome, nunca pela ordem:
+    a planilha inteira, baixada do Drive, tem CODEMP entre PN e SN, e a leitura
+    por posição trocava SN, matrícula, operador e nome da peça (corrigido em
+    01/01/2027). O PN e o SN que valem são os primeiros, do item."""
+    for r in range(1, 6):
+        nomes = ["".join(str(c.value or "").split()).upper() for c in ws[r]]
+        if all(n in nomes for n in CABECALHO):
+            return r, [nomes.index(n) + 1 for n in CABECALHO]
+    raise ValueError(f"Cabeçalho da aba {ws.title} não encontrado: a planilha mudou e a base anterior foi mantida.")
+
+
 def extrair():
+    return ler_aba(openpyxl.load_workbook(FONTE, data_only=True)[ABA])
+
+
+def ler_aba(ws):
     inconsistencias = []
-    wb = openpyxl.load_workbook(FONTE, data_only=True)
-    ws = wb[ABA]
+    cabecalho, colunas = _posicoes(ws)
 
     linhas = []
-    for r in range(2, ws.max_row + 1):
+    for r in range(cabecalho + 1, ws.max_row + 1):
         disponibilidade, data_venc, inspecao, pn, sn, matricula, operador, nomenclatura = (
-            ws.cell(row=r, column=c).value for c in range(1, 9)
+            ws.cell(row=r, column=c).value for c in colunas
         )
         if matricula is None and pn is None:
             continue

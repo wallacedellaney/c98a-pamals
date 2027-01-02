@@ -38,6 +38,10 @@ explicitamente.
 
 **Colunas importantes (definidas pelo Wallace)**: DISPONIBILIDADE, DATAVENC, INSPEÇÃO, PN, SN, MATRÍCULA, OPERADOR, NOMENCLATURADOITEM. As demais colunas da planilha original (CODEMP, INTERVALO, TSN/TSO do item, Monitoração, dados do "conjunto maior", posição do item) não são usadas por ora.
 
+**Leitura pelo nome da coluna (corrigido em 01/01/2027).** A cópia manual tinha só as colunas usadas; a planilha inteira, que a atualização automática baixa, tem CODEMP entre PN e SN. Lendo pela ordem, SN, matrícula, operador e nome da peça saíam trocados na tela. `_posicoes()` acha o cabeçalho pelo nome e, se ele mudar, para sem mexer na base anterior.
+
+**O que venceu depois do arquivo (01/01/2027).** `data/vencimentos.py`: item por calendário continua correndo depois que a base enviou o arquivo, então a situação é calculada com a data de hoje. Data passada com prazo que diz outra coisa (ex.: "12 meses" e data em 01/10/2026) vira **Conferir data**. Hora e pouso valem como vieram, porque a data deles é previsão. Testes em `tests/test_vencimentos.py`.
+
 ## Como interpretar a coluna DISPONIBILIDADE (confirmado pelo Wallace)
 
 Não existe uma coluna própria dizendo o tipo de vencimento — é preciso inferir pelo **formato** do valor:

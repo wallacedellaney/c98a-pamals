@@ -3,10 +3,8 @@ todo mês (não entram no agendamento automático de 2 em 2h). Ver
 00_Instrucoes/atualizacoes.md, seção "Limitação conhecida — Vencimentos por
 Operador e Diagonal de Manutenção".
 
-Vencimentos por Operador é o único item com checagem automática de verdade
-(compara mes_fonte de cada operador, já carregado em dados["venc_operadores"],
-contra o mês atual). Os outros ficam como lembrete manual porque a fonte não
-guarda essa informação (Diagonal) ou porque são ações, não dados pra checar
+Vencimentos por Operador e Diagonal comparam o mês do arquivo de cada base com
+o mês atual. Os outros são lembretes, porque são ações e não dados para checar
 (Apresentação RMA, Ata, Orçamentos).
 """
 
@@ -15,6 +13,7 @@ from datetime import datetime
 import streamlit as st
 
 from coordenadoria.components.paleta import SECONDARY
+from coordenadoria.data.carregar_dados import carregar_datas_fontes
 
 OPERADORES_ESPERADOS = ["BAMN", "BABE", "CLA", "BANT", "BABR", "PAMA-LS", "DACTA II", "BACO", "BACG"]
 
@@ -68,12 +67,15 @@ def render(dados):
             )
 
     st.subheader("Diagonal de Manutenção")
-    _cartao(
-        "Diagonal de Manutenção", "atencao",
-        "Sem checagem automática de mês (a fonte não guarda o mês de origem por linha). "
-        "Confira manualmente os nomes dos arquivos em 01_Bases_Originais/Diagonal_Manutencao "
-        "contra o mês atual, mesma pasta do Drive dos Vencimentos.",
-    )
+    meses = carregar_datas_fontes()["diagonal"]  # {"BABR": "10/2026"}, do nome do arquivo em uso
+    atrasadas = [f"{op} ({meses.get(op, 'sem dado')})" for op in OPERADORES_ESPERADOS
+                 if meses.get(op) != f"{mes_atual[5:]}/{mes_atual[:4]}"]
+    if atrasadas:
+        _cartao("Diagonal de Manutenção", "atencao",
+                f"Atrás do mês atual ({mes_atual[5:]}/{mes_atual[:4]}): {', '.join(atrasadas)}. "
+                "Pôr os arquivos novos na pasta MAPEM/DIAGONAL/VENCIMENTOS do Drive.")
+    else:
+        _cartao("Diagonal de Manutenção", "ok", "Todas as bases com a diagonal do mês.")
 
     st.subheader("Fechamento Mensal (Contrato 005)")
     _cartao(

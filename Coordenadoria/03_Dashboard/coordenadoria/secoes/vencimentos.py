@@ -4,13 +4,13 @@ clicáveis: Operadores (fonte ainda não definida — placeholder) e TMOT
 00_Instrucoes/vencimentos.md).
 """
 
-import pandas as pd
 import plotly.express as px
 import streamlit as st
 
 from shared import horario
 from coordenadoria.components.filtros import filtro_colunas
 from coordenadoria.components.paleta import AMBER, CYAN, INK, LINE, PANEL, SECONDARY, STATUS, layout_grafico
+from coordenadoria.data.vencimentos import CONFERIR, situacao
 from coordenadoria.utils import atualizar_dados_vencimentos, atualizar_dados_vencimentos_operadores, VENCIMENTOS_PLANILHA_URL
 
 OPERADORES_ESPERADOS = ["BAMN", "BABE", "CLA", "BANT", "BABR", "PAMA-LS", "DACTA II", "BACO", "BACG"]
@@ -18,11 +18,6 @@ OPERADORES_ESPERADOS = ["BAMN", "BABE", "CLA", "BANT", "BABR", "PAMA-LS", "DACTA
 TIPOS = ["Hora", "Pouso", "Calendário"]
 COR_TIPO = {"Hora": STATUS["good"], "Pouso": CYAN, "Calendário": AMBER}
 UNIDADE_TIPO = {"Hora": "horas", "Pouso": "pousos", "Calendário": "dias"}
-
-# Limite de antecedência pro alerta de "próximo do vencimento" (item ainda não
-# vencido, mas dentro dessa margem) — definido pelo Wallace: 100h, 50 pousos,
-# 3 meses (3*30 = 90 dias, já que Calendário é armazenado em dias).
-LIMITE_ALERTA = {"Hora": 100, "Pouso": 50, "Calendário": 90}
 
 # Termos que escondem o item por padrão no filtro inicial de Nomenclatura da
 # aba Operadores (pedido do Wallace em 2026-07-16: são peças de motor/hélice,
@@ -40,28 +35,12 @@ TERMOS_MOTOR_HELICE_OCULTOS = [
 # Situação pré-selecionada por padrão no filtro inicial da aba Operadores
 # (pedido do Wallace em 2026-07-16) — "Ok"/"Condição"/"Não instalado"/"Não
 # aplicável" ficam de fora do padrão, mas continuam selecionáveis.
-SITUACAO_PADRAO_OPERADORES = ["Vencido", "Próximo"]
+SITUACAO_PADRAO_OPERADORES = ["Vencido", "Próximo", CONFERIR]
 
 
 def _nomenclatura_motor_helice(nomenclatura):
     texto = str(nomenclatura or "").upper()
     return any(termo in texto for termo in TERMOS_MOTOR_HELICE_OCULTOS)
-
-
-def _status_vencimento(row):
-    # Célula vazia no Excel volta como NaN; bool(NaN) é True em Python e
-    # marcava incorretamente "Condição"/"Não instalado" como vencido.
-    if pd.notna(row["vencido"]) and bool(row["vencido"]):
-        return "Vencido"
-    if row["tipo_vencimento"] not in LIMITE_ALERTA:
-        # Tipos sem vencimento programado por hora/pouso/calendário (ex.:
-        # "Condição" — BACG "O/C", "Não instalado" — BANT) usam o próprio
-        # nome do tipo como situação, em vez de forçar "Vencido"/"Próximo"/
-        # "Ok" — evita hardcode de uma string por tipo novo que aparecer.
-        return row["tipo_vencimento"]
-    if row["disponibilidade_valor"] <= LIMITE_ALERTA[row["tipo_vencimento"]]:
-        return "Próximo"
-    return "Ok"
 
 
 def render(dados):
@@ -163,7 +142,7 @@ def _operadores(dados):
     )
 
     df = df.copy()
-    df["_status"] = df.apply(_status_vencimento, axis=1)
+    df["_status"] = [situacao(r, horario.hoje_br()) for r in df.to_dict("records")]
 
     aeronaves_rac = dados.get("rac_aeronaves")
     if aeronaves_rac is not None and not aeronaves_rac.empty:
@@ -182,6 +161,10 @@ def _operadores(dados):
     _card(c2, vencidos, "Vencidos", "já passaram do limite", STATUS["critical"] if vencidos else STATUS["good"])
     _card(c3, proximos, "Próximos do vencimento", "≤100h / ≤50 pousos / ≤3 meses", AMBER if proximos else STATUS["good"])
     _card(c4, len(presentes), "Operadores nesta base", ", ".join(presentes), CYAN)
+    conferir = int((df["_status"] == CONFERIR).sum())
+    if conferir:
+        st.caption(f"Além desses, {conferir} itens têm a data passada e um prazo que diz outra coisa. "
+                   f"Aparecem como \"{CONFERIR}\": a base precisa corrigir o arquivo.")
 
     st.divider()
     abas = st.tabs([f"Por {t.lower()}" for t in TIPOS])
@@ -227,7 +210,7 @@ def _tmot(dados):
         st.caption(f"Última atualização dos dados: **{atualizado}**")
 
     df = df.copy()
-    df["_status"] = df.apply(_status_vencimento, axis=1)
+    df["_status"] = [situacao(r, horario.hoje_br()) for r in df.to_dict("records")]
 
     st.divider()
     total = len(df)

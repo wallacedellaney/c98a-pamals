@@ -9,11 +9,12 @@ Exposto como função `render()` para poder ser embutido dentro da página
 principal "C-98A PAMALS" (ver ../../app.py), com um botão de voltar.
 """
 
+from pathlib import Path
+
 import streamlit as st
 
 from shared import horario
 from coordenadoria.components.fontes_dados import secao_fontes_dados
-from coordenadoria.components.paleta import AMBER, SECONDARY, LINE, PANEL, STATUS, INK
 from coordenadoria.data.carregar_dados import carregar_tudo
 from coordenadoria.secoes import dashboard_geral, rac, disponibilidade_diaria, diagonal_manutencao, vencimentos, motores, rotina, nao_bate
 from coordenadoria.utils import atualizar_dados_rac
@@ -28,6 +29,10 @@ PAGINAS = {
     "Motores": motores,
     "Rotina": rotina,
 }
+
+
+# Letra, cores e peças comuns a todas as telas da Coordenadoria.
+_ESTILO = (Path(__file__).parent / "coordenadoria" / "components" / "estilo.css").read_text(encoding="utf-8")
 
 
 def _menu():
@@ -52,74 +57,9 @@ def render(ao_voltar=None):
     dados = carregar_tudo()
 
     st.markdown(
-        f"""<style>
-.c98-header {{
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding-bottom: 0.9rem;
-    margin-bottom: 1.3rem;
-    border-bottom: 1px solid {LINE};
-}}
-.c98-header .brand {{ display: flex; align-items: center; gap: 0.7rem; }}
-.c98-header .mark {{
-    width: 2rem; height: 2rem;
-    border: 1.5px solid {AMBER};
-    border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 0.62rem; font-weight: 700; color: {AMBER};
-}}
-.c98-header .name {{ font-size: 0.95rem; font-weight: 600; letter-spacing: 0.03em; }}
-.c98-header .name small {{
-    display: block; font-size: 0.68rem; color: {SECONDARY};
-    letter-spacing: 0.08em; font-weight: 400; margin-top: 0.15rem;
-}}
-.c98-header .clock {{ font-size: 0.78rem; color: {SECONDARY}; letter-spacing: 0.03em; }}
-h1 {{
-    font-size: 1rem !important;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    font-weight: 600 !important;
-    color: {SECONDARY} !important;
-}}
-[data-testid="stMetricValue"] {{
-    font-size: 2rem !important;
-    font-weight: 700 !important;
-    color: {INK} !important;
-}}
-[data-testid="stMetricLabel"] {{
-    font-size: 0.72rem !important;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: {SECONDARY} !important;
-}}
-.st-key-coord_menu {{
-    gap: 0.5rem;
-    padding-bottom: 0.9rem;
-    border-bottom: 1px solid {LINE};
-}}
-.coord-card {{
-    background: {PANEL};
-    border: 1px solid {LINE};
-    border-radius: 6px;
-    padding: 0.9rem 1rem;
-    margin-bottom: 0.8rem;
-}}
-.coord-card.borda-critica {{ border-left: 3px solid {STATUS['critical']}; }}
-.coord-card.borda-atencao {{ border-left: 3px solid {AMBER}; }}
-.coord-card.borda-ok {{ border-left: 3px solid {STATUS['good']}; }}
-.coord-selo {{
-    display: inline-block;
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    padding: 0.12rem 0.45rem;
-    border-radius: 3px;
-    text-transform: uppercase;
-}}
-.coord-selo.fora-contrato {{ background: {STATUS['critical']}22; color: {STATUS['critical']}; }}
-</style>
-<div class="c98-header"><div class="brand"><div class="mark">CO</div><div class="name">COORDENADORIA<small>C-98A PAMALS</small></div></div><div class="clock">HOJE {horario.agora_br().strftime('%d/%m/%Y')}</div></div>""",
+        f"<style>{_ESTILO}</style>"
+        f'<div class="c98-header"><div><strong>Coordenadoria</strong><span>C-98A, PAMA-LS</span></div>'
+        f"<time>{horario.agora_br().strftime('%d/%m/%Y')}</time></div>",
         unsafe_allow_html=True,
     )
 

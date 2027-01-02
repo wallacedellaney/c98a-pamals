@@ -8,23 +8,24 @@ good/critical = cor de status (nunca usar como série qualquer).
 """
 
 BG = "#10151b"
-PANEL = "#161d24"
-INK = "#eef2f4"
-SECONDARY = "#7e93a1"
-LINE = "#2a343d"
+PANEL = "#141c24"
+INK = "#f1f5f7"
+SECONDARY = "#a9bac5"
+LINE = "#2b3944"
 
-AMBER = "#f2a93b"
-CYAN = "#5fd0d9"
+AMBER = "#f5ae3f"
+CYAN = "#62d3dc"
 
 STATUS = {
-    "good": "#4fb477",
-    "critical": "#e2564f",
+    "good": "#55c98b",
+    "critical": "#f4716a",
 }
 
 # Ordem categórica fixa para gráficos com mais de uma série de identidade.
 CATEGORICA = [AMBER, CYAN, "#8a7fd6", SECONDARY, "#d98a4f"]
 
-FONTE_MONO = "SF Mono, Roboto Mono, ui-monospace, Menlo, monospace"
+# B612, feita para telas de cabine: a mesma dos painéis (01/01/2027).
+FONTE = "B612, Segoe UI, system-ui, sans-serif"
 
 
 def layout_grafico(fig, altura=260):
@@ -33,7 +34,7 @@ def layout_grafico(fig, altura=260):
         height=altura,
         plot_bgcolor=PANEL,
         paper_bgcolor="rgba(0,0,0,0)",
-        font=dict(family=FONTE_MONO, color=SECONDARY, size=12),
+        font=dict(family=FONTE, color=SECONDARY, size=13),
         margin=dict(l=10, r=10, t=10, b=10),
     )
     fig.update_xaxes(gridcolor=LINE, zerolinecolor=LINE, color=SECONDARY)

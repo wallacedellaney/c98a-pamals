@@ -39,7 +39,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from coordenadoria.components.paleta import (
-    AMBER, CYAN, STATUS, SECONDARY, PANEL, LINE, INK, BG, FONTE_MONO, layout_grafico,
+    AMBER, CYAN, STATUS, SECONDARY, PANEL, LINE, INK, BG, FONTE, layout_grafico,
 )
 
 CHAVE_SELECIONADA = "rac_montagem_selecionada"
@@ -316,9 +316,9 @@ def _anel(pct, tamanho=132, espessura=11):
         f'stroke-linecap="round" stroke-dasharray="{circ * valor / 100:.1f} {circ:.1f}" '
         f'transform="rotate(-90 {c} {c})" style="filter: drop-shadow(0 0 6px {cor}88);"/>'
         f'<text x="50%" y="48%" text-anchor="middle" dominant-baseline="middle" fill="{INK}" '
-        f'font-family="{FONTE_MONO}" font-size="{tamanho * 0.24:.0f}" font-weight="700">{texto}</text>'
-        f'<text x="50%" y="68%" text-anchor="middle" fill="{SECONDARY}" font-family="{FONTE_MONO}" '
-        f'font-size="{tamanho * 0.085:.0f}" letter-spacing="1.5">MONTADA</text>'
+        f'font-family="{FONTE}" font-size="{tamanho * 0.24:.0f}" font-weight="700">{texto}</text>'
+        f'<text x="50%" y="68%" text-anchor="middle" fill="{SECONDARY}" font-family="{FONTE}" '
+        f'font-size="{tamanho * 0.085:.0f}">montada</text>'
         f'</svg>'
     )
 
@@ -338,9 +338,8 @@ def _estilo():
               {PANEL};
         }}
         .mtg-titulo {{
-            font-family: {FONTE_MONO};
-            font-size: 0.78rem; letter-spacing: 0.22em; color: {AMBER};
-            text-transform: uppercase; font-weight: 700;
+            font-family: {FONTE};
+            font-size: 15px; color: {AMBER}; font-weight: 700;
             display: flex; align-items: center; gap: 0.6rem;
         }}
         .mtg-titulo::before {{
@@ -354,16 +353,16 @@ def _estilo():
             padding: 0.8rem 1rem; margin-bottom: 0.4rem;
         }}
         .mtg-card .mtg-info {{ flex: 1; min-width: 0; }}
-        .mtg-mat {{ font-family: {FONTE_MONO}; font-size: 1.35rem; font-weight: 700; color: {INK}; letter-spacing: 0.04em; }}
+        .mtg-mat {{ font-family: {FONTE}; font-size: 1.35rem; font-weight: 700; color: {INK}; }}
         .mtg-selo {{
-            display: inline-block; font-size: 0.62rem; font-weight: 700; letter-spacing: 0.08em;
-            padding: 0.12rem 0.5rem; border-radius: 3px; text-transform: uppercase; margin-left: 0.4rem;
+            display: inline-block; font-size: 13px; font-weight: 700;
+            padding: 0.12rem 0.5rem; border-radius: 3px; margin-left: 0.4rem;
             vertical-align: middle;
         }}
         .mtg-selo.dentro {{ background: {CYAN}22; color: {CYAN}; border: 1px solid {CYAN}55; }}
         .mtg-selo.fora {{ background: {STATUS['critical']}22; color: {STATUS['critical']}; border: 1px solid {STATUS['critical']}55; }}
         .mtg-obj {{ color: {SECONDARY}; font-size: 0.85rem; margin: 0.15rem 0 0.5rem 0; }}
-        .mtg-linha {{ font-family: {FONTE_MONO}; font-size: 0.82rem; color: {INK}; line-height: 1.7; }}
+        .mtg-linha {{ font-family: {FONTE}; font-size: 14px; color: {INK}; line-height: 1.7; }}
         .mtg-linha b {{ color: {AMBER}; }}
         .mtg-linha .c {{ color: {CYAN}; font-weight: 700; }}
         .mtg-linha .r {{ color: {STATUS['critical']}; font-weight: 700; }}
@@ -371,8 +370,8 @@ def _estilo():
         .mtg-barra span {{ display: block; height: 100%; }}
         .mtg-kpis {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; flex: 1; }}
         .mtg-kpi {{ background: {BG}cc; border: 1px solid {LINE}; border-radius: 8px; padding: 0.55rem 0.75rem; }}
-        .mtg-kpi .v {{ font-family: {FONTE_MONO}; font-size: 1.5rem; font-weight: 700; color: {INK}; }}
-        .mtg-kpi .l {{ font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: {SECONDARY}; }}
+        .mtg-kpi .v {{ font-family: {FONTE}; font-size: 1.5rem; font-weight: 700; color: {INK}; }}
+        .mtg-kpi .l {{ font-size: 13px; color: {SECONDARY}; }}
         .mtg-kpi.ok .v {{ color: {STATUS['good']}; }}
         .mtg-kpi.at .v {{ color: {AMBER}; }}
         .mtg-alerta {{
@@ -382,7 +381,7 @@ def _estilo():
         .mtg-pn {{
             border: 1px solid {CYAN}55; border-radius: 10px; background: {BG}cc; padding: 0.9rem 1.1rem; margin-top: 0.6rem;
         }}
-        .mtg-pn h4 {{ font-family: {FONTE_MONO}; color: {CYAN}; margin: 0 0 0.3rem 0; font-size: 1.05rem; }}
+        .mtg-pn h4 {{ font-family: {FONTE}; color: {CYAN}; margin: 0 0 0.3rem 0; font-size: 1.05rem; }}
         .mtg-pn .g {{ display: grid; grid-template-columns: 170px 1fr; gap: 0.25rem 0.8rem; font-size: 0.88rem; }}
         .mtg-pn .g div:nth-child(odd) {{ color: {SECONDARY}; }}
         @media (max-width: 760px) {{

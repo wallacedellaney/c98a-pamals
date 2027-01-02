@@ -19,6 +19,10 @@ Nenhuma fonte de dado da Coordenadoria (RAC, Disponibilidade Diária, Vencimento
 * **Previsão Mensal** — fora do menu desde 01/01/2027, a pedido do Wallace, porque a página estava vazia. O esboço segue em `secoes/previsao_mensal.py`; para voltar, definir com ele o que mostrar e recolocar em `PAGINAS` (`coordenadoria_app.py`).
 * **Dashboard (Frota por base)** — refeito em 01/01/2027: todos os aviões por base, diagonal de cada base e ficha completa ao clicar. Ver `00_Instrucoes/painel_frota.md`.
 
+## Visual comum (01/01/2027)
+
+Letra B612, cores e peças de todas as telas ficam em `03_Dashboard/coordenadoria/components/estilo.css` (carregado em `coordenadoria_app.py`) e em `components/paleta.py`. Não usar maiúsculas espaçadas nem letra menor que 13 px. Cor de texto secundário: `SECONDARY` da paleta. Tela nova deve reaproveitar essas classes ou as peças de `components/painel_frota/`.
+
 ## Padrão de módulos Python
 
 Como esta pasta compartilha o processo Streamlit com o Contrato 005 (via `C-98A PAMALS/app.py`), qualquer código do dashboard da Coordenadoria deve ficar num pacote próprio (ex.: `03_Dashboard/coordenadoria/`), nunca em módulos soltos `data`/`secoes`/`components` — para não colidir com os mesmos nomes já usados pelo Contrato 005. Ver `C-98A PAMALS/CLAUDE.md`.
