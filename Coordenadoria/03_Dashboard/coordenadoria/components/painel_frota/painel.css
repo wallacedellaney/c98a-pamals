@@ -55,15 +55,15 @@ button.linha:hover { background: #ffffff0a; } button.linha[aria-pressed=true] { 
 .trilho { position: relative; display: block; height: 34px; }
 .mes { position: absolute; top: -8px; bottom: -8px; width: 1px; background: var(--linha); }
 .barra { position: absolute; top: 4px; bottom: 4px; border-radius: 3px; min-width: 3px; }
-.b-dpe { background: var(--ambar); } .b-sem { background: #b8504a; } .b-insp { background: var(--ciano); } .b-longa { background: #46555f; }
+.b-dpe { background: var(--ambar); } .b-sem { background: #b8504a; } .b-insp { background: var(--ciano); } .barra.b-insp { box-shadow: inset -1.5px 0 var(--placa); } .b-longa { background: #46555f; }
 .b-mes { background: #62d3dc26; } .barra.b-mes, .legenda .b-mes { border: 1.5px dashed var(--ciano); }
 .texto, .marco, .nada { position: absolute; top: 0; line-height: 34px; font-size: 13px; white-space: nowrap; pointer-events: none; }
 .texto small, .marco small { font-size: 12px; font-weight: 400; } .texto em { display: none; font-style: normal; } .texto.curto small, .texto.corta small { display: none; } .texto[hidden] { display: none; }
-.corta { overflow: hidden; text-overflow: ellipsis; } .so-mini { text-align: center; font-size: 12px; text-overflow: clip; } .so-mini span { display: none; } .so-mini em { display: inline; }
+.corta { overflow: hidden; text-overflow: ellipsis; } .so-mini { text-align: center; font-size: 12px; text-overflow: clip; } .so-mini :is(span, small) { display: none; } .so-mini em { display: inline; }
 .dentro { font-weight: 700; color: var(--noite); } .dentro.b-sem, .dentro.b-longa, .dentro.b-mes { color: var(--tinta); }
 .texto.dentro { background: none; box-shadow: none; }
 .texto.fora { background: none; box-shadow: none; color: var(--tinta); } .fora small, .marco small { color: var(--suave); }
-.marco { font-weight: 700; padding-left: 8px; color: var(--tinta); border-left: 3px solid var(--ciano); line-height: 24px; top: 5px; } .marco.TBO { border-color: var(--ambar); } .nada { left: 0; color: var(--ardosia); }
+.marco { font-weight: 700; padding-left: 8px; color: var(--tinta); border-left: 3px solid var(--ciano); line-height: 24px; top: 5px; } .marco.TBO { border-color: var(--ambar); } .marco.vira { padding: 0 8px 0 0; border-width: 0 3px 0 0; border-right-style: solid; } .nada { left: 0; color: var(--ardosia); }
 .regua { min-height: 26px; } .regua .meses { position: relative; display: block; height: 20px; grid-column: 5; font-size: 13.5px; color: var(--suave); }
 .regua .meses span { position: absolute; top: 0; }
 .sobram { border-top: 1px solid var(--linha); padding-top: 8px; } .sobram .rotulo { grid-column: 1 / 5; text-align: right; font-size: 14px; color: var(--suave); }
@@ -115,5 +115,5 @@ summary { cursor: pointer; color: var(--suave); margin-top: 4px; font-size: 14px
   .patio { padding: 16px; } .base { padding: 14px; }
   .linha { grid-template-columns: 30px 56px minmax(0, 1fr); } .linha .fazendo, .linha .trilho, .regua .meses, .sobram .rotulo, .sobram .semanas { grid-column: 1 / -1; }
   button.linha { padding: 10px 0 8px; } .sobram .rotulo { text-align: left; } .semanas span { font-size: 12px; }
-  .fazendo .oc { white-space: normal; } .mes { top: 0; bottom: 0; }
+  .marco small { display: none; } .fazendo .oc { white-space: normal; } .mes { top: 0; bottom: 0; }
 }

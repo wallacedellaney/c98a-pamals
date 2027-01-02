@@ -26,51 +26,6 @@ function topo(p, avioes, e) {
       ${x == null ? "" : `<div class="alerta esforco verde"><span>Esforço aéreo do ano <b>${num(x, 1)}%</b></span><i><i style="width:${Math.min(x, 100)}%"></i></i></div>`}</div>`;
 }
 
-// Nome da inspeção: "Inspeção 3000 FH"; sem horas, os códigos; sem código, o próprio texto.
-// "EXT 10 H" é extensão de prazo, não inspeção: horas abaixo de 50 ficam fora. O segundo valor é o que cabe em caixa pequena.
-function inspecao(motivo) {
-  const unicos = (re, f = () => true) => [...new Set([...motivo.matchAll(re)].map((m) => m[1]))].filter(f);
-  const horas = unicos(/(\d{2,5}) ?F?HS?\b/gi, (h) => +h >= 50), ids = unicos(/ID ?5?-?1?5?-?([0-9]{1,2}[A-Z]?|M[A-Z])\b/gi);
-  const t = horas.length ? `${horas.slice(0, 2).join(" e ")} FH` : ids.length ? `ID ${ids.slice(0, 3).join(", ")}${ids.length > 3 ? "…" : ""}` : motivo;
-  return [/^insp/i.test(t) ? t : `Inspeção ${t}`, horas[0] ?? (ids[0] ? `ID ${ids[0]}` : "")];
-}
-
-function trilho(a, p) {
-  const H = p.horizonte, x = (d) => d / H * 100;
-  const caixa = (ini, fim, classe, [texto, mini], fonte, dica) => `<span class="barra ${classe}" style="left:${x(ini)}%;width:${x(fim - ini)}%" title="${esc(dica)}"></span><span class="texto" data-ini="${ini}" data-fim="${fim}" data-classe="${classe}" data-mini="${esc(mini)}"><span>${esc(texto)}</span> <small>(${fonte})</small><em>${esc(mini)}</em></span>`;
-  let t = p.meses.slice(1).map((m) => `<span class="mes" style="left:${x(m.dia)}%"></span>`).join("");
-  const marcos = a.motor.falta ? [] : a.motor.marcos, naParada = marcos.filter((m) => a.parada && m.dia < a.parada.fim);
-  if (a.parada) {
-    const nome = a.longa && a.sit !== "AD" ? "Montagem ou parada longa" : SITUACAO[a.sit] ?? a.sit, mot = naParada.map((m) => `, ${m.texto} ${m.quando}`).join("");
-    t += caixa(a.parada.ini, a.parada.fim, a.longa ? "b-longa" : a.parada.semData ? "b-sem" : "b-dpe",
-      [`${nome}${a.parada.semData ? ", sem data" : ` até ${curta(a.dpe)}`}${mot}`, curta(a.dpe)], mot ? "diária e motores" : "diária", [quando(a), a.ocorrencia].filter(Boolean).join(": "));
-  }
-  t += a.eventos.map((e) => caixa(e.ini, e.fim, e.mensal ? "b-mes" : "b-insp", inspecao(e.motivo), e.mensal ? "diagonal, só o mês" : "diagonal", `${e.quando}${e.mensal ? " (só o mês)" : ""}: ${e.motivo}`)).join("");
-  t += marcos.filter((m) => !naParada.includes(m)).map((m) => `<span class="marco ${esc(m.texto)}" style="left:${Math.min(x(m.dia), 88)}%">${esc(m.texto)} do motor <small>(motores)</small></span>`).join("");
-  if (!a.parada && !a.eventos.length && a.semDiagonal && !marcos.length) t += '<span class="nada">Nada lançado na diagonal</span>';
-  return `<span class="trilho">${t}</span>`;
-}
-
-// Põe cada texto dentro da caixa; se não couber, ao lado dela; sem espaço livre, encurta até caber.
-function encaixar(raiz, H) {
-  for (const tr of raiz.querySelectorAll(".trilho")) {
-    const L = tr.clientWidth, px = (d) => d / H * L, textos = [...tr.querySelectorAll(".texto")];
-    textos.forEach((el, i) => {
-      const { ini, fim, classe, mini } = el.dataset, a = px(+ini), b = px(+fim), livre = (textos[i + 1] ? px(+textos[i + 1].dataset.ini) : L) - b;
-      const tenta = (extra) => {
-        el.className = `texto ${extra}`; el.style.cssText = "left:0"; el.hidden = false;
-        const w = el.scrollWidth;
-        if (w + 14 <= b - a) { el.classList.add("dentro", classe); el.style.left = `${a + 8}px`; return true; }
-        if (w + 12 <= livre) { el.classList.add("fora"); el.style.left = `${b + 7}px`; return true; }
-        return false;
-      };
-      if (tenta("") || tenta("curto")) return;
-      el.className = "texto dentro corta " + classe; el.style.cssText = `left:${a + 7}px;max-width:${b - a - 12}px`;
-      if (mini && b - a < 120) { el.classList.add("so-mini"); el.style.cssText = `left:${a + 1}px;width:${b - a - 2}px`; el.hidden = el.scrollWidth > b - a; } else if (b - a < 60) el.hidden = true;
-    });
-  }
-}
-
 function sinais(a) {
   const m = a.motor, s = [];
   const { conta, outras, soRac } = a.lista;

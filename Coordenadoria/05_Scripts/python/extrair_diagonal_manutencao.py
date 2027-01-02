@@ -2,22 +2,20 @@
 por aeronave ao longo do tempo) de cada operador num único arquivo tratado.
 Ver 00_Instrucoes/diagonal_manutencao.md.
 
-Granularidade: a maioria dos operadores é semanal (com rótulo "Semana N") ou
-usa faixas de dias sem rótulo padronizado — nesses casos guardamos só o mês
-(perde a semana exata, mas evita inventar uma correspondência que a fonte não
-dá com segurança). BAMN é mensal por natureza (4 colunas por mês, sem rótulo
-de semana). PAMA-LS continua vindo por texto simplificado — seus registros são
+Granularidade: "Semana N" ou faixa de dias ("12 - 18") no cabeçalho viram datas
+("exata"). BAMN é mensal por natureza (4 colunas por mês, sem rótulo de semana). PAMA-LS continua vindo por texto simplificado — seus registros são
 marcados com confianca="aproximada". O BACG passou a usar a planilha íntegra
 recebida em julho/2026.
 """
 
+import calendar
 import re
-from pathlib import Path
+from datetime import date
 
 import pandas as pd
 
 from common import BASES_ORIGINAIS, DADOS_TRATADOS, registrar_log
-from diagonal_parse import ler_grade_generica, periodo_para_datas, RE_PLACEHOLDER, RE_NAO_PROGRAMADO
+from diagonal_parse import RE_PLACEHOLDER, eh_programado, juntar_seguidos, ler_grade_generica, ler_matriz, limpar
 
 DIAGONAL_DIR = BASES_ORIGINAIS / "Diagonal_Manutencao"
 
@@ -55,99 +53,36 @@ EVENTOS_APROXIMADOS = [
 ]
 
 
-def _ler_bamn():
-    """Grade mensal (4 colunas por mês, sem rótulo de semana) dentro da aba
-    'DIAGONAL' do arquivo combinado da BAMN, com células mescladas
-    verticalmente (mesma técnica de leitura usada em vencimentos_parse pra
-    esse mesmo arquivo)."""
-    from odf.opendocument import load
-    from odf.table import Table, TableRow
-    from odf.text import P
-
-    def texto_celula(cell):
-        return "".join(
-            node.data for p in cell.getElementsByType(P) for node in p.childNodes if node.nodeType == node.TEXT_NODE
-        )
-
-    doc = load(str(BAMN_ARQUIVO))
-    tabelas = [t for t in doc.spreadsheet.getElementsByType(Table) if t.getAttribute("name").strip() == "DIAGONAL"]
-    if not tabelas:
-        return []
-    tabela = tabelas[0]
-
-    ultimo_valor_col = {}
-    linhas = []
-    for linha_odf in tabela.getElementsByType(TableRow):
-        valores = []
-        col_idx = 0
-        for filho in linha_odf.childNodes:
-            repete = int(filho.getAttribute("numbercolumnsrepeated") or 1)
-            if filho.qname[1] == "covered-table-cell":
-                for _ in range(repete):
-                    valores.append(ultimo_valor_col.get(col_idx))
-                    col_idx += 1
-            else:
-                texto = texto_celula(filho) or None
-                for _ in range(min(repete, 1)):
-                    ultimo_valor_col[col_idx] = texto
-                    valores.append(texto)
-                    col_idx += 1
-        linhas.append(valores)
-
-    if not linhas:
-        return []
-
-    cabecalho = linhas[0]
-    # meses aparecem a cada 4 colunas a partir da coluna 4 (0-based), ex.:
-    # "JAN – 25", None, None, None, "FEV – 25", ...
-    mes_por_col = {}
-    ano_atual_padrao = None
-    mes_atual = None
-    MESES_ABREV = {
-        "JAN": 1, "FEV": 2, "MAR": 3, "ABR": 4, "MAI": 5, "JUN": 6,
-        "JUL": 7, "AGO": 8, "SET": 9, "OUT": 10, "NOV": 11, "DEZ": 12,
-    }
-    for col in range(4, len(cabecalho)):
-        v = cabecalho[col]
-        if isinstance(v, str) and "–" in v:
-            partes = v.split("–")
-            abrev = partes[0].strip()[:3].upper()
-            ano_sufixo = partes[1].strip()[:2]
-            if abrev in MESES_ABREV:
-                mes_atual = MESES_ABREV[abrev]
-                ano_atual_padrao = "20" + ano_sufixo
-        if mes_atual:
-            mes_por_col[col] = (ano_atual_padrao, mes_atual)
-
-    eventos = []
-    matricula_anterior = None
-    for linha in linhas[1:]:
-        matricula = linha[0].strip() if isinstance(linha[0], str) and linha[0].strip() else None
-        if not matricula or not matricula.isdigit():
-            continue
-        if matricula == matricula_anterior:
-            continue  # segunda linha do par (horas acumuladas) — só a primeira importa
-        matricula_anterior = matricula
-        vistos_no_mes = {}
-        for col, (ano, mes) in mes_por_col.items():
-            if col >= len(linha):
-                continue
-            val = linha[col]
-            if not isinstance(val, str) or not val.strip():
-                continue
-            texto = val.strip()
-            if re.match(r"^-?\d{1,3}:\d{2}$", texto) or RE_PLACEHOLDER.match(texto):
-                continue  # só hora acumulada, não é um evento
-            if RE_NAO_PROGRAMADO.match(texto):
-                continue  # "IS"/"sem motor" — status, não inspeção programada (Wallace confirmou)
-            chave = (ano, mes)
-            vistos_no_mes.setdefault(chave, set()).add(texto)
-        for (ano, mes), textos in vistos_no_mes.items():
-            eventos.append((matricula, f"{ano}-{mes:02d}", None, "; ".join(sorted(textos))))
-    return eventos
-
-
 MESES = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"]
+
+
+def _mes_inteiro(ano, mes):
+    return date(ano, mes, 1), date(ano, mes, calendar.monthrange(ano, mes)[1])
+
+
+def eventos_bamn(matriz):
+    """Grade mensal da aba DIAGONAL: cabeçalho "JAN – 25" cobrindo quatro colunas e uma
+    linha por aeronave. Textos diferentes do mesmo mês viram um evento só."""
+    meses = {}
+    for c, (valor, vao) in matriz[0].items():
+        m = re.match(r"([A-ZÇ]{3})[A-ZÇ]*\s*[–-]\s*(\d{2})$", str(valor).strip().upper())
+        if m and m[1] in MESES:
+            meses |= {x: (2000 + int(m[2]), MESES.index(m[1]) + 1) for x in range(c, c + vao)}
+    eventos = []
+    for linha in matriz[1:]:
+        matricula = str(linha.get(1, ("",))[0]).strip()
+        if not matricula.isdigit():
+            continue
+        do_mes = {}
+        for c, (valor, vao) in sorted(linha.items()):
+            texto = str(valor).strip()
+            if c not in meses or re.match(r"^-?\d{1,3}:\d{2}$", texto) or RE_PLACEHOLDER.match(texto):
+                continue
+            texto = limpar(eh_programado(texto) or "")
+            for mes in sorted({meses[x] for x in range(c, c + vao) if x in meses}) if texto else ():
+                do_mes.setdefault(mes, {})[texto] = None
+        eventos += [(matricula, *_mes_inteiro(*mes), "; ".join(textos), "mensal") for mes, textos in sorted(do_mes.items())]
+    return eventos
 
 
 def fontes():
@@ -162,56 +97,27 @@ def fontes():
 
 
 def extrair():
-    inconsistencias = []
-    linhas = []
-
-    for reg in REGISTRO_GRADE:
-        if not reg["arquivo"].exists():
-            inconsistencias.append(f"{reg['operador']}: arquivo não encontrado em {reg['arquivo']}.")
+    inconsistencias, linhas = [], []
+    leituras = [(r["operador"], r["arquivo"], lambda r=r: juntar_seguidos(ler_grade_generica(r["arquivo"], r["aba"]))) for r in REGISTRO_GRADE]
+    leituras.append(("BAMN", BAMN_ARQUIVO, lambda: eventos_bamn(ler_matriz(BAMN_ARQUIVO, "DIAGONAL"))))
+    for operador, arquivo, ler in leituras:
+        if not arquivo.exists():
+            inconsistencias.append(f"{operador}: arquivo não encontrado em {arquivo}.")
             continue
         try:
-            eventos = ler_grade_generica(reg["arquivo"], reg["aba"])
+            eventos = ler()
         except Exception as e:
-            inconsistencias.append(f"{reg['operador']}: falha ao ler a grade ({e}).")
+            inconsistencias.append(f"{operador}: falha ao ler a grade ({e}).")
             continue
         if not eventos:
-            inconsistencias.append(f"{reg['operador']}: nenhum evento de diagonal encontrado (planilha pode estar sem preenchimento).")
-        for matricula, ano_mes, semana, motivo in eventos:
-            inicio, fim = periodo_para_datas(ano_mes, semana)
-            linhas.append({
-                "operador": reg["operador"],
-                "aeronave": matricula,
-                "periodo_inicio": inicio,
-                "periodo_fim": fim,
-                "motivo": motivo,
-                "confianca": "exata" if semana else "mensal",
-            })
-
-    try:
-        eventos_bamn = _ler_bamn()
-        for matricula, ano_mes, semana, motivo in eventos_bamn:
-            inicio, fim = periodo_para_datas(ano_mes, semana)
-            linhas.append({
-                "operador": "BAMN",
-                "aeronave": matricula,
-                "periodo_inicio": inicio,
-                "periodo_fim": fim,
-                "motivo": motivo,
-                "confianca": "mensal",
-            })
-    except Exception as e:
-        inconsistencias.append(f"BAMN: falha ao ler a grade ({e}).")
+            inconsistencias.append(f"{operador}: nenhum evento de diagonal encontrado (planilha pode estar sem preenchimento).")
+        linhas += [{"operador": operador, "aeronave": m, "periodo_inicio": ini, "periodo_fim": fim, "motivo": motivo, "confianca": confianca}
+                   for m, ini, fim, motivo, confianca in eventos]
 
     for evento in EVENTOS_APROXIMADOS:
-        inicio, fim = periodo_para_datas(evento["ano_mes"], None)
-        linhas.append({
-            "operador": evento["operador"],
-            "aeronave": evento["aeronave"],
-            "periodo_inicio": inicio,
-            "periodo_fim": fim,
-            "motivo": evento["motivo"],
-            "confianca": "aproximada",
-        })
+        inicio, fim = _mes_inteiro(*map(int, evento["ano_mes"].split("-")))
+        linhas.append({"operador": evento["operador"], "aeronave": evento["aeronave"], "periodo_inicio": inicio,
+                       "periodo_fim": fim, "motivo": evento["motivo"], "confianca": "aproximada"})
 
     df = pd.DataFrame(linhas)
     if not df.empty:
