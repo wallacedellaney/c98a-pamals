@@ -1,0 +1,191 @@
+{
+ "copiada_em": "2027-01-02",
+ "alterada_em": "2026-12-04",
+ "demandas": [
+  {
+   "prioridade": "1",
+   "pn": "P7036368-01",
+   "sn": "",
+   "matricula": "2729",
+   "vencimento": "Anv sem hélice",
+   "extensao": "",
+   "tipo": "AIFP",
+   "emergencia": "313250016445",
+   "observacao": ""
+  },
+  {
+   "prioridade": "2",
+   "pn": "P7036368-01",
+   "sn": "",
+   "matricula": "2728",
+   "vencimento": "Anv sem hélice",
+   "extensao": "",
+   "tipo": "AIFP",
+   "emergencia": "304260076342",
+   "observacao": ""
+  },
+  {
+   "prioridade": "3",
+   "pn": "P7036368-0154",
+   "sn": "120677",
+   "matricula": "2704",
+   "vencimento": "2026-09-28",
+   "extensao": "3",
+   "tipo": "TBO",
+   "emergencia": "",
+   "observacao": ""
+  },
+  {
+   "prioridade": "4",
+   "pn": "P7036368-01",
+   "sn": "929",
+   "matricula": "2722",
+   "vencimento": "2026-11-15",
+   "extensao": "",
+   "tipo": "TBO",
+   "emergencia": "",
+   "observacao": ""
+  },
+  {
+   "prioridade": "5",
+   "pn": "P7036368-01",
+   "sn": "960707",
+   "matricula": "2708",
+   "vencimento": "2027-06-13",
+   "extensao": "",
+   "tipo": "TBO",
+   "emergencia": "",
+   "observacao": ""
+  },
+  {
+   "prioridade": "6",
+   "pn": "P7036368-01",
+   "sn": "562",
+   "matricula": "2703",
+   "vencimento": "2027-11-03",
+   "extensao": "",
+   "tipo": "TBO",
+   "emergencia": "",
+   "observacao": ""
+  },
+  {
+   "prioridade": "*",
+   "pn": "P7036368-01",
+   "sn": "",
+   "matricula": "2730",
+   "vencimento": "ANV sem previsão de montagem",
+   "extensao": "",
+   "tipo": "AIFP",
+   "emergencia": "313250016317",
+   "observacao": "ANV sem previsão de montagem"
+  },
+  {
+   "prioridade": "*",
+   "pn": "P7036368-01",
+   "sn": "",
+   "matricula": "2734",
+   "vencimento": "ANV sem previsão de montagem",
+   "extensao": "",
+   "tipo": "AIFP",
+   "emergencia": "313240016032",
+   "observacao": "ANV sem previsão de montagem"
+  },
+  {
+   "prioridade": "*",
+   "pn": "P7036368-01",
+   "sn": "",
+   "matricula": "2726",
+   "vencimento": "ANV em processo de montagem",
+   "extensao": "",
+   "tipo": "AIFP",
+   "emergencia": "396230011435",
+   "observacao": "ANV em processo de montagem"
+  },
+  {
+   "prioridade": "",
+   "pn": "",
+   "sn": "",
+   "matricula": "",
+   "vencimento": "Anv sem hélice",
+   "extensao": "",
+   "tipo": "AIFP",
+   "emergencia": "396260016577",
+   "observacao": ""
+  },
+  {
+   "prioridade": "",
+   "pn": "",
+   "sn": "",
+   "matricula": "",
+   "vencimento": "Anv sem hélice",
+   "extensao": "",
+   "tipo": "AIFP",
+   "emergencia": "419260000559",
+   "observacao": ""
+  },
+  {
+   "prioridade": "",
+   "pn": "",
+   "sn": "",
+   "matricula": "",
+   "vencimento": "Anv sem hélice",
+   "extensao": "",
+   "tipo": "AIFP",
+   "emergencia": "329260019271",
+   "observacao": ""
+  },
+  {
+   "prioridade": "",
+   "pn": "",
+   "sn": "",
+   "matricula": "",
+   "vencimento": "Anv sem hélice",
+   "extensao": "",
+   "tipo": "AIFP",
+   "emergencia": "329260019268",
+   "observacao": ""
+  },
+  {
+   "prioridade": "*",
+   "pn": "P7036368-0154",
+   "sn": "",
+   "matricula": "2706",
+   "vencimento": "ANV PRESERVADA",
+   "extensao": "",
+   "tipo": "APE",
+   "emergencia": "",
+   "observacao": "ANV PRESERVADA"
+  },
+  {
+   "prioridade": "*",
+   "pn": "P7036368-0154",
+   "sn": "110076",
+   "matricula": "2724",
+   "vencimento": "ANV ACIDENTADA",
+   "extensao": "",
+   "tipo": "",
+   "emergencia": "",
+   "observacao": "ANV ACIDENTADA"
+  }
+ ],
+ "demanda_anual": [
+  {
+   "nome": "Vencimentos",
+   "previstas": 6,
+   "atendidas": 2,
+   "obs": "Atendidas hélices novas"
+  },
+  {
+   "nome": "Não programada",
+   "previstas": 4,
+   "atendidas": 2,
+   "obs": "Média dos últimos 4 anos."
+  },
+  {
+   "nome": "Montagem de anv",
+   "previstas": 2,
+   "atendidas": 0,
+   "obs": ""
+  }
+ ]
+}

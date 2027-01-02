@@ -123,15 +123,8 @@ principal do rodapé) + **4 subabas**:
   aviões, a ordem é pelas horas disponíveis, não pelo % do TBO (um motor pode
   passar de 100% com AT de extensão). Em atenção: até 100 h, ou TBO/HSI em até
   90 dias ou já passado. Todo motor da planilha aparece uma vez só.
-- **Hélices** (`_resumo` e `_tabela_completa`, as mesmas da antiga Visão Geral,
-  parametrizada): 5 cards (total, aplicados, em manutenção/outra condição,
-  próximos do TBO/HSI, vencidos) coloridos por **faixa de risco** —
-  `_faixa_risco(pct_tbo_voada)`: Vencido (vermelho, ≥100%), Atenção
-  (amarelo, 80-99%), Normal (verde, <80%); barras horizontais por condição
-  (no lugar da rosca); lista "⚠️ Atenção imediata" com os motores mais
-  críticos; filtros numa linha só (OM, Condição, Situação/faixa, busca);
-  tabela completa **dentro de um expander** (`filtro_colunas` +
-  exportação CSV); evolução (histórico) também num expander.
+- **Hélices** (refeita em 02/01/2027): prazos, aviões que esperam hélice e demanda do
+  ano. Ver `helices.md`.
 - **Diagonal TBO/HSI**: 4 cards (Vencidos, Próximos 90/180/365 dias — a
   partir de `dias_ate = (periodo - hoje).days`, sem depender de status
   externo); **linha do tempo no mesmo padrão da Diagonal de Manutenção**

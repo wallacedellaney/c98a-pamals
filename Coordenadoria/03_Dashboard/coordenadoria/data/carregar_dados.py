@@ -127,6 +127,12 @@ def carregar_comentarios_grupos():
         return {}
 
 
+def carregar_copia_helices():
+    """Cópia da "Diagonal Hélices", feita à mão por extrair_helices.py; {} se não houver."""
+    caminho = DADOS_TRATADOS / "diagonal_helices.json"
+    return _ler_json(str(caminho), caminho.stat().st_mtime) if caminho.exists() else {}
+
+
 def carregar_datas_fontes():
     """Data da última alteração de cada planilha no Drive e o mês da diagonal
     de cada base, para o painel mostrar o quanto cada informação está velha."""

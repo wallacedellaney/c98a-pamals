@@ -1,5 +1,5 @@
 {
-  "como_usar": "Tratamento que o Wallace informa na conversa e que não está na planilha de emergências. Um item por emergência (campo emergencia) ou por aeronave (campo aeronave, sem emergencia). Vale o item de data mais recente. Campos: emergencia ou aeronave, texto, data (AAAA-MM-DD), origem. Não registrar nada dito em reserva. Em motores_trocados entra a troca que a planilha MOTORES C-98 ainda não registrou (aeronave, sn_antigo, sn_novo, texto, data, origem); vale só enquanto a planilha mostrar o sn_antigo.",
+  "como_usar": "Tratamento que o Wallace informa na conversa e que não está na planilha de emergências. Um item por emergência (campo emergencia) ou por aeronave (campo aeronave, sem emergencia). Vale o item de data mais recente. Campos: emergencia ou aeronave, texto, data (AAAA-MM-DD), origem. Não registrar nada dito em reserva. Em motores_trocados entra a troca que a planilha MOTORES C-98 ainda não registrou (aeronave, sn_antigo, sn_novo, texto, data, origem); vale só enquanto a planilha mostrar o sn_antigo. Em helices entram a hélice trocada que o TMOT ainda não mostra (aeronave, sn, trocada, texto, data, origem) e a prorrogação que a coordenação disse que cabe (prorroga_ate, AAAA-MM); valem só enquanto o TMOT trouxer a mesma série.",
   "itens": [],
   "motores_trocados": [
     {
@@ -9,6 +9,30 @@
       "texto": "Revisado na Pratt (OVH). Saiu do PAMA-SP para Belém em 04/12/2026, volume 261381003754; a diária de 16 a 18/12 mostra a substituição.",
       "data": "2027-01-01",
       "origem": "Previsão de motores do PAMA-SP e diária"
+    }
+  ],
+  "helices": [
+    {
+      "aeronave": "2703",
+      "sn": "562",
+      "trocada": true,
+      "texto": "A hélice 562 vazou em novembro e foi trocada pela que estava separada para o 2729.",
+      "origem": "diária de 26/11/2026 e SILOMS",
+      "data": "2026-12-04"
+    },
+    {
+      "aeronave": "2704",
+      "sn": "120677",
+      "prorroga_ate": "2027-03",
+      "origem": "quadro da coordenação, cartão Prioridade HÉLICE",
+      "data": "2026-12-31"
+    },
+    {
+      "aeronave": "2722",
+      "sn": "929",
+      "prorroga_ate": "2027-05",
+      "origem": "quadro da coordenação, cartão Prioridade HÉLICE",
+      "data": "2026-12-31"
     }
   ]
 }

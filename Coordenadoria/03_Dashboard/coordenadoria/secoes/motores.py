@@ -29,8 +29,13 @@ from coordenadoria.components.evolucao import secao_evolucao
 from coordenadoria.components.filtros import filtro_colunas
 from coordenadoria.components.motores_grupos import desenhar
 from coordenadoria.components.paleta import AMBER, CYAN, INK, LINE, PANEL, SECONDARY, STATUS, layout_grafico
-from coordenadoria.data.carregar_dados import carregar_datas_fontes, carregar_tratamentos
+from coordenadoria.components.helices import helices
+from coordenadoria.data.carregar_dados import (
+    carregar_atualizacoes_vee_one, carregar_copia_helices, carregar_datas_fontes, carregar_emergencias_completas, carregar_tratamentos,
+)
+from coordenadoria.data.helices import montar as montar_helices
 from coordenadoria.data.motores_grupos import separar
+from coordenadoria.secoes.dashboard_geral import abrir_ficha
 from coordenadoria.utils import atualizar_dados_motores
 
 EVENTOS_TBO_HSI = {"TBO", "TBO*", "HSI"}
@@ -177,7 +182,7 @@ def _card_indicador(col, icone, valor, label, sub, cor):
 
 def render(dados):
     st.title("Motores")
-    st.caption('Fonte: planilha pessoal "MOTORES C-98" (Drive do Wallace) — SILOMS, Diagonal Nova, Hélice.')
+    st.caption('Motores: planilha "MOTORES C-98". Hélices: TMOT, planilha de emergências e Diagonal Hélices.')
 
     col1, col2 = st.columns([4, 1])
     with col1:
@@ -215,13 +220,23 @@ def render(dados):
             financeiro=dados.get("motores_financeiro"),
         )
     with aba_helice:
-        helice = dados.get("motores_helice")
-        if helice is None or helice.empty:
-            st.info("Sem dados de hélice carregados.")
-        else:
-            helice = helice.assign(faixa_risco=helice["pct_tbo_voada"].apply(_faixa_risco))
-            _resumo(helice, "hélice", "motores_hel")
-            _tabela_completa(helice, "motores_hel")
+        _aba_helices(dados)
+
+
+def _aba_helices(dados):
+    """Refeita em 02/01/2027; antes mostrava a lista de julho/2026, parada desde que a aba
+    "hélice" saiu da planilha de motores. Ver 00_Instrucoes/helices.md."""
+    tabela, _ = carregar_emergencias_completas()
+    painel = montar_helices(dados, carregar_copia_helices(), tabela, carregar_tratamentos(), horario.hoje_br(), carregar_atualizacoes_vee_one())
+    if painel is None:
+        st.info("Nenhum relatório de disponibilidade carregado ainda.")
+        return
+    if tabela.empty:
+        st.warning("A planilha de emergências não foi carregada; aqui aparece só o que a RAC diz que falta.")
+    clicado = helices(painel)
+    if clicado:
+        abrir_ficha(clicado)
+        st.rerun()
 
 
 def _resumo(df, rotulo, key_sufixo):
