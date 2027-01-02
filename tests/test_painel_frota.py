@@ -101,9 +101,8 @@ class FaltaTest(unittest.TestCase):
     def test_discrepancia_vai_para_o_que_nao_bate(self):
         rac = pd.DataFrame([{"matricula": "2709", "pn": "A1", "nomenclatura": "FUEL PUMP", "quantidade_faltante": 1}])
         es = cruzamento.ler_emergencias(pd.DataFrame([self.linha("111111111", "A1", baixa=pd.Timestamp(2026, 12, 28))], columns=range(23)))
-        achado, = faltas.achados_rac(rac, es, [], {"2709": "6º ETA"}, HOJE)
-        self.assertEqual((achado["aeronave"], achado["unidade"]), ("2709", "6º ETA"))
-        self.assertIn("1 peça da VEE ONE que já tem baixa na planilha de emergências: FUEL PUMP (111111111, baixa em 28/12)", achado["fato"])
+        self.assertEqual(faltas.baixadas_na_rac(rac, es, [], HOJE), {"111111111"})
+        self.assertEqual(faltas.baixadas_na_rac(None, es, [], HOJE), set())
 
     def test_pn_alternado_acha_pelo_nome_so_sem_duvida(self):
         def com_nome(pares, linhas):

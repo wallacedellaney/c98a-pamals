@@ -47,7 +47,9 @@ class Diagonal(unittest.TestCase):
         p = tela(AVIOES, EVENTOS)
         self.assertEqual([d["disponiveis"] for d in p["proximos"]], [2, 2, 1, 1, 2, 2, 2])
         self.assertEqual((p["proximos"][2]["saem"], p["proximos"][4]["voltam"]), (["2720"], ["2709"]))
-        self.assertEqual(p["atrasadas"], [{"mat": "2722", "quando": "01/01 a 07/03"}])
+        self.assertEqual([(x["mat"], x["quando"], x["confirmada"]) for x in p["atrasadas"]], [("2722", "01/01 a 07/03", True)])
+        antes = montar_diagonal({"disp_aeronaves": diaria(*AVIOES, dia=date(2026, 12, 31)), "diagonal": diagonal(*EVENTOS)}, None, HOJE)
+        self.assertFalse(antes["atrasadas"][0]["confirmada"])
 
     def test_ate_onde_a_base_lancou(self):
         p = tela(AVIOES, EVENTOS, {"diagonal": {"BABR": "10/2026"}})

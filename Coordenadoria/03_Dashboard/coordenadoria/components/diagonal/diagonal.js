@@ -7,11 +7,12 @@ const recortar = (a, H) => ({ ...a, parada: a.parada && { ...a.parada, fim: a.pa
   eventos: a.eventos.filter((e) => e.ini < H).map((e) => ({ ...e, fim: Math.min(e.fim, H) })), motor: { ...a.motor, marcos: a.motor.marcos.filter((m) => m.dia < H) } });
 
 function semana(p) {
-  const atrasadas = p.atrasadas.map((x) => `${x.mat} (${x.quando})`);
+  const nomes = (certo) => lista(p.atrasadas.filter((x) => x.confirmada === certo).map((x) => `${x.mat} (${x.quando})`));
+  const notas = [nomes(true) && `Pela diagonal, já era para estar em inspeção, mas a diária mostra voando: ${nomes(true)}.`, nomes(false) && `A inspeção já deveria ter começado, depois da última diária; a próxima confirma: ${nomes(false)}.`].filter(Boolean);
   return `<section class="bloco"><h3>Próximos sete dias</h3><p class="suave">aviões disponíveis no fim do dia, pela DPE da diária de ${esc(p.diaria)} e pelas inspeções com semana marcada</p>
     <ol class="dias">${p.proximos.map((d, i) => `<li><span class="suave">${i ? `${d.semana} ${d.data}` : `hoje, ${d.data}`}</span><b>${d.disponiveis}</b>
       ${d.voltam.length ? `<span class="verde"><i class="tom">volta${d.voltam.length > 1 ? "m" : ""}</i> ${d.voltam.map((m) => chip(m)).join(" ")}</span>` : ""}${d.saem.length ? `<span class="ambar"><i class="tom">para${d.saem.length > 1 ? "m" : ""}</i> ${d.saem.map((m) => chip(m)).join(" ")}</span>` : ""}</li>`).join("")}</ol>
-    ${atrasadas.length ? `<p class="nota">Pela diagonal, já deveria${atrasadas.length > 1 ? "m" : ""} estar em inspeção, mas a diária mostra voando: ${esc(lista(atrasadas))}.</p>` : ""}</section>`;
+    ${notas.map((t) => `<p class="nota">${esc(t)}</p>`).join("")}</section>`;
 }
 
 // Quantos aviões param em cada mês e quais: é o que mostra se duas paradas caem juntas.

@@ -108,7 +108,7 @@ def _eventos(linhas, hoje, parada_ate, horizonte):
         motivo = " | ".join(dict.fromkeys(x["motivos"]))
         nome, curto = titulo(motivo)
         saida.append({"ini": max((ini - hoje).days, 0), "fim": min((fim - hoje).days + 1, horizonte), "mensal": x["mensal"], "titulo": nome,
-                      "curto": curto, "motivo": motivo, "comecou": ini < hoje, "quando": f"{_br(ini, False)} a {_br(fim, False)}"})
+                      "curto": curto, "motivo": motivo, "desde": (ini - hoje).days, "quando": f"{_br(ini, False)} a {_br(fim, False)}"})
     return saida
 
 
@@ -282,7 +282,7 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos
             "mudancas": [_br(d, False) for d in datas] if len(datas) > 1 else [],
             "naoFecha": not longa and any(x["regra"] in cruzamento.GRAVES for x in fatos),
             # A contagem já aparece na lista numerada.
-            "fatos": [{"fato": x["fato"]} for x in fatos if x["regra"] not in ("dpe-adiada", "sem-dpe", "contagem")],
+            "fatos": [{"fato": x["fato"]} for x in fatos if x["regra"] not in ("dpe-adiada", "sem-dpe", "contagem", "baixa-siloms")],
             "nEmergencias": len(meus), # Dias em aberto de cada emergência sem nada escrito, da mais antiga para a mais nova.
             "semRegistro": [] if longa else sorted((e["dias"] or 0 for e in meus if not e["tratamento"]), reverse=True),
             "tratamento": list(tratamentos[mat]) if mat in tratamentos else None,

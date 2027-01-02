@@ -25,7 +25,7 @@ def proximos_dias(avioes, hoje):
     def parado(a, i):
         if a["parada"]:
             return a["parada"]["semData"] or i < a["dpeDias"]
-        return i > 0 and any(e["ini"] <= i < e["fim"] for e in a["eventos"] if not e["mensal"] and not e["comecou"])
+        return i > 0 and any(e["ini"] <= i < e["fim"] for e in a["eventos"] if not e["mensal"] and e["desde"] >= 0)
     dias = []
     for i in range(7):
         d = hoje + timedelta(days=i)
@@ -33,6 +33,13 @@ def proximos_dias(avioes, hoje):
                      "voltam": [a["mat"] for a in avioes if i and parado(a, i - 1) and not parado(a, i)],
                      "saem": [a["mat"] for a in avioes if i and not parado(a, i - 1) and parado(a, i)]})
     return dias
+
+
+def atrasadas(avioes, hoje, ultimo):
+    """Inspeção que já deveria ter começado, com o avião voando na última diária.
+    "confirmada" só quando a diária é do começo previsto em diante."""
+    return [{"mat": a["mat"], "quando": e["quando"], "titulo": e["titulo"], "confirmada": hoje + timedelta(days=e["desde"]) <= ultimo}
+            for a in avioes if a["voando"] and not a["longa"] for e in a["eventos"] if e["desde"] < 0 and not e["mensal"]]
 
 
 def montar_diagonal(dados, registro, hoje, fontes=None):
@@ -60,7 +67,7 @@ def montar_diagonal(dados, registro, hoje, fontes=None):
     avioes = [a for b in saida for a in b["avioes"]]
     return {"hoje": _br(hoje), "diaria": _br(ultimo), "horizonte": HORIZONTE, "meses": meses_da_regua(hoje, HORIZONTE), "bases": saida,
             "proximos": proximos_dias(avioes, hoje),
-            "atrasadas": [{"mat": a["mat"], "quando": e["quando"]} for a in avioes if a["voando"] for e in a["eventos"] if e["comecou"] and not e["mensal"]],
+            "atrasadas": atrasadas(avioes, hoje, ultimo),
             "motoresDe": fontes.get("datas", {}).get("motores", "")}
 
 

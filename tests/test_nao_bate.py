@@ -1,6 +1,7 @@
 """Leitura da DPE na virada do ano e cruzamento da página "O que não bate"."""
 
 from datetime import date
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -8,11 +9,11 @@ import unittest
 import pandas as pd
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(RAIZ), str(RAIZ / "Coordenadoria" / "05_Scripts" / "python"),
+sys.path[:0] = [str(RAIZ), str(RAIZ / "tests"), str(RAIZ / "Coordenadoria" / "05_Scripts" / "python"),
                 str(RAIZ / "Coordenadoria" / "03_Dashboard")]
 
 import extrair_disponibilidade_diaria as extrator  # noqa: E402
-from coordenadoria.data import cruzamento as c  # noqa: E402
+from coordenadoria.data import cruzamento as c, nao_bate  # noqa: E402
 
 HOJE = date(2027, 1, 4)  # segunda-feira
 
@@ -51,7 +52,9 @@ class CruzamentoTest(unittest.TestCase):
         self.assertIn("peca-sem-data", self.regras({"2709": aviao(dpe=dpe)}, [emg("2709")]))
         r = self.regras({"2721": aviao("IS", dpe, "Agd 02 AIFP")},
                         [emg("2721", dpe=dpe), emg("2721", numero="22", baixa="2026-12-18")])
-        self.assertIn("22", r["contagem"])
+        self.assertNotIn("contagem", r)  # a que já tem baixa segue aberta no SILOMS, e a diária a conta
+        r = self.regras({"2721": aviao("IS", dpe, "Agd 01 AIFP")}, [emg("2721", dpe=dpe), emg("2721", numero="22", baixa="2026-12-18")])
+        self.assertEqual(r["contagem"], "A diária diz 1 AIFP; a planilha tem 2: 1 em aberto e 1 já com baixa.")
         self.assertIn("voando-com-aifp", self.regras({"2743": aviao("DI")}, [emg("2743")]))
 
     def test_fim_de_semana_nao_cobra_diaria(self):
@@ -65,6 +68,47 @@ class CruzamentoTest(unittest.TestCase):
         e = c.ler_emergencias(pd.DataFrame([linha, [None] * 23]))
         self.assertEqual([(x["numero"], x["aeronave"], x["prazo"], x["provedor"]) for x in e],
                          [("329260019448", "2721", date(2026, 12, 10), "PAMA-SP")])
+
+
+class TelaTest(unittest.TestCase):
+    """As diferenças juntas por avião, com quem acerta cada uma."""
+
+    def tela(self, avioes, linhas=(), rac=None, diagonal=None):
+        from test_painel_frota import diaria
+        dados = {"disp_aeronaves": diaria(*avioes), "disp_relatorios": pd.DataFrame([{"data_referencia": pd.Timestamp(2027, 1, 4)}]), "rac_pendencias": rac}
+        p = nao_bate.montar(dados, pd.DataFrame(list(linhas), columns=range(23)), date(2027, 1, 4), diagonal)
+        json.dumps(p, allow_nan=False)
+        return p, {a["mat"]: a for b in p["bases"] for a in b["avioes"]}
+
+    def linha(self, numero, mat, provedor="VEE ONE", baixa=None, tipo="AIFP"):
+        l = [None] * 23
+        l[0], l[2], l[3], l[4], l[6], l[7], l[8], l[15], l[22] = "BABR", numero, "A1", "FUEL PUMP", mat, "Providência tomada", tipo, baixa, provedor
+        return l
+
+    def test_mesma_peca_vira_um_aviso_so(self):
+        rac = pd.DataFrame([{"matricula": "2721", "pn": "A1", "nomenclatura": "FUEL PUMP", "quantidade_faltante": 1}])
+        p, a = self.tela([("2721", "6º ETA", "IS", "Agd 01 AIFP", date(2027, 1, 15))], [self.linha("329260019451", "2721", baixa="17/12/2026")], rac)
+        i, = a["2721"]["itens"]
+        self.assertEqual((i["titulo"], i["fato"], i["lista"][0]["onde"]),
+                         ("Já tem baixa na planilha", "1 peça com baixa na planilha de emergências segue aberta no SILOMS e continua na RAC.", "SILOMS e RAC"))
+        self.assertEqual((a["2721"]["naoFecha"], p["quem"]), (False, [("SILOMS e RAC", 1)]))
+
+    def test_quem_acerta(self):
+        _, a = self.tela([("2733", "1º ETA", "IN", "", None), ("2739", "1º ETA", "II", "", date(2027, 1, 15)), ("2743", "5º ETA", "DI", "", None)],
+                         [self.linha("111111111", "2739", "PAMA-SP"), self.linha("222222222", "2743")])
+        self.assertEqual([(m, x["itens"][0]["regra"], x["itens"][0]["quem"], x["naoFecha"]) for m, x in sorted(a.items())],
+                         [("2733", "sem-dpe", ["1º ETA"], False), ("2739", "peca-sem-data", ["PAMA-SP"], True), ("2743", "voando-com-aifp", ["5º ETA"], True)])
+
+    def test_dpe_que_espera_a_peca_e_de_quem_entrega(self):
+        quem, acao = nao_bate._quem("sem-dpe", "2º ETA", {"condicao": "05 DIAS após chegada do item"}, [{"provedor": "PAMA-SP", "dpe": None}])
+        self.assertEqual((quem, acao), (["PAMA-SP"], "informar quando a peça chega"))
+        self.assertEqual(nao_bate._quem("sem-dpe", "2º ETA", {"condicao": "A ser definido"}, [])[0], ["2º ETA"])
+
+    def test_inspecao_que_era_para_ter_comecado(self):
+        atrasada = {"mat": "2722", "quando": "01/01 a 07/03", "titulo": "Inspeção 4400 FH", "confirmada": True}
+        voando = [("2722", "2º ETA", "DI", "", None)]
+        self.assertEqual(self.tela(voando, diagonal={"atrasadas": [atrasada]})[1]["2722"]["itens"][0]["quem"], ["2º ETA"])
+        self.assertEqual(self.tela(voando, diagonal={"atrasadas": [atrasada | {"confirmada": False}]})[1]["2722"]["itens"], [])
 
 
 if __name__ == "__main__":

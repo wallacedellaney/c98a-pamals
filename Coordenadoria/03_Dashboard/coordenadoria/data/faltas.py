@@ -138,20 +138,12 @@ def montar_faltas(mat, pendencias, emergencias, por_numero, siloms, formatar, ho
     return {"falta": falta, "baixadas": baixadas, "fora": fora}
 
 
-def achados_rac(pendencias, emergencias, siloms, unidades, hoje):
-    """Um achado por avião para a página "O que não bate": peças da VEE ONE que
-    a RAC ainda lista e a planilha já baixou."""
-    por_numero, achados = {e["numero"]: e for e in emergencias}, []
+def baixadas_na_rac(pendencias, emergencias, siloms, hoje):
+    """Números das emergências da VEE ONE que a planilha já baixou e a RAC ainda lista."""
     if pendencias is None or pendencias.empty:
-        return achados
+        return set()
+    por_numero, numeros = {e["numero"]: e for e in emergencias}, set()
     for mat, grupo in pendencias.groupby("matricula"):
-        mat = _matricula(mat)
-        baixadas = montar_faltas(mat, grupo.to_dict("records"), emergencias, por_numero, siloms, lambda e: e, hoje)["baixadas"]
-        if baixadas:
-            lista = "; ".join(f"{i['item']} ({i['emgs'][0]['numero']}, {i['rotulo']})" for i in baixadas)
-            n = len(baixadas)
-            achados.append({"regra": "rac-baixada", "titulo": "Na RAC, já com baixa na planilha", "aeronave": mat,
-                            "unidade": unidades.get(mat, ""),
-                            "fato": f"A RAC ainda lista {n} peça{'s' if n > 1 else ''} da VEE ONE que já "
-                                    f"{'têm' if n > 1 else 'tem'} baixa na planilha de emergências: {lista}."})
-    return achados
+        confere = montar_faltas(_matricula(mat), grupo.to_dict("records"), emergencias, por_numero, siloms, lambda e: e, hoje)
+        numeros |= {e["numero"] for i in confere["baixadas"] for e in i["emgs"]}
+    return numeros

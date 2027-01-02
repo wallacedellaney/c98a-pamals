@@ -250,16 +250,16 @@ snapshot daquele dia (histórico do RAC só começa em 2026-07-06, ver
 
 Identidade visual: reaproveita os mesmos componentes/cores/tipografia já usados no RAC e no restante do site (ver `Contrato 005/Dashboard/00_Instrucoes/00_BRAND/identidade_visual.md`).
 
-## Página "O que não bate" (2026-12-31)
+## Página "O que não bate" (2026-12-31, refeita em 02/01/2027)
 
-Pedido do Wallace: cruzar a diária mais recente com a planilha de emergências
-**inteira** (todos os provedores; a base tratada do Contrato 005 só guarda VEE
-ONE). Regras em `coordenadoria/data/cruzamento.py`, tela em
-`coordenadoria/secoes/nao_bate.py`: DPE vencida, de hoje, adiada ou sem data;
-quantidade de AIFP/IPLR diferente; peça que chega depois da DPE ou sem data;
-disponível com AIFP aberta; baixa na planilha e aberta no SILOMS; resumo que
-não fecha. As aeronaves em montagem (2726, 2728, 2730 e 2734) ficam fora das
-regras de DPE adiada e de peça. A tela só mostra o fato, não altera nada.
+Pedido do Wallace: cruzar a diária mais recente com a planilha de emergências **inteira** (todos os provedores; a base tratada do Contrato 005 só guarda VEE ONE). A tela só mostra o fato, não altera nada.
+
+* `data/cruzamento.py`: regras da diária e das emergências (DPE vencida, de hoje, adiada ou sem data; quantidade de AIFP/IPLR; peça depois da DPE ou sem data; disponível com AIFP aberta; resumo que não fecha). As aeronaves em montagem (2726, 2728, 2730 e 2734) ficam fora das regras de DPE adiada e de peça.
+* `data/nao_bate.py`: junta tudo por avião e diz **quem acerta** (`ACERTO`). DPE que só espera a peça ("05 dias após chegada do item") é de quem entrega a peça. `components/nao_bate/`: tela, com filtro por quem acerta; clicar no avião abre a ficha.
+* **Contagem igual à do Dashboard:** a diária conta o que está aberto no SILOMS, inclusive o que já tem baixa na planilha. Só não bate quando a soma dos dois difere.
+* **Baixa num aviso só:** a peça com baixa na planilha e ainda no SILOMS ou na RAC aparecia em até três avisos.
+* **Diagonal:** avisa quando a inspeção já era para ter começado e a diária, posterior a essa data, mostra o avião voando.
+* "Não fecha" (vermelho) é o mesmo número do quadro do Dashboard. DPE adiada é só para acompanhar.
 
 **Leitura da DPE (mesma data):** `15/01/27` passou a ser reconhecida, e a data
 sem ano usa o ano mais próximo do relatório (`10/01` em dezembro é do ano

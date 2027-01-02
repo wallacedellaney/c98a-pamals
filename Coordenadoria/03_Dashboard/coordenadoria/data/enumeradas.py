@@ -8,7 +8,7 @@ import re
 from collections import Counter
 from datetime import date, datetime
 
-from coordenadoria.data.cruzamento import _data, _matricula, _texto
+from coordenadoria.data.cruzamento import _data, _matricula, _texto, quantidade
 from coordenadoria.data.faltas import _rotulo, dono
 
 PARAM = ("AIFP", "IPLR")  # ANCE não para o avião
@@ -19,11 +19,6 @@ RE_ASSINATURA = re.compile(r"(?!Em |Até |Desde |Dia |No )[A-ZÀ-Ú][a-zà-ú]+ 
 
 def _br(d):
     return f"{d:%d/%m/%Y}" if d else ""
-
-
-def quantidade(ocorrencia):
-    """[(7, "AIFP")] do texto da diária; vazio quando ela não traz número."""
-    return [(int(n), tipo) for n, tipo in re.findall(r"(\d+)\s*(AIFP|IPLR)", _texto(ocorrencia).upper())]
 
 
 # ---------- Movimentos da VEE ONE ----------

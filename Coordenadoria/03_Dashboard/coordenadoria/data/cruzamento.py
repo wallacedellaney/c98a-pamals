@@ -74,6 +74,11 @@ def ler_emergencias(tabela):
     return itens
 
 
+def quantidade(ocorrencia):
+    """[(7, "AIFP")] do texto da diária; vazio quando ela não traz número."""
+    return [(int(n), tipo) for n, tipo in re.findall(r"(\d+)\s*(AIFP|IPLR)", _texto(ocorrencia).upper())]
+
+
 def abertas(emergencias):
     return [e for e in emergencias if e["siloms_aberta"] and not e["baixa"]]
 
@@ -149,13 +154,12 @@ def cruzar(dias, resumo, emergencias, hoje):
         if not dpe:
             achado("sem-dpe", mat, f"{a['situacao']} desde {desde:%d/%m/%Y}, DPE: "
                    f"{(a['condicao'] or 'não informada').rstrip('.')}.")
-        m = re.search(r"(\d+)\s*(AIFP|IPLR)", a["ocorrencia"])
-        if m:
-            n = sum(e["tipo"] == m[2] for e in travam)
-            fechar = [e["numero"] for e in baixadas if e["aeronave"] == mat and e["tipo"] == m[2]]
-            if n != int(m[1]):
-                achado("contagem", mat, f"A diária diz {int(m[1])} {m[2]}; a planilha tem {n} em aberto"
-                       + (f" e {len(fechar)} com baixa, ainda abertas no SILOMS ({', '.join(fechar)})" if fechar else "") + ".")
+        diz = quantidade(a["ocorrencia"])
+        # A diária conta o que está aberto no SILOMS, mesmo o que já tem baixa na planilha.
+        fechar = sum(e["aeronave"] == mat and e["tipo"] in ("AIFP", "IPLR") for e in baixadas)
+        if diz and len(travam) + fechar != sum(n for n, _ in diz):
+            achado("contagem", mat, f"A diária diz {' e '.join(f'{n} {t}' for n, t in diz)}; a planilha tem {len(travam) + fechar}: "
+                   f"{len(travam)} em aberto e {fechar} já com baixa.")
         if dpe:
             tarde = [e for e in travam if e["dpe"] and e["dpe"] > dpe]
             sem = [e for e in travam if not e["dpe"]]
@@ -169,10 +173,9 @@ def cruzar(dias, resumo, emergencias, hoje):
         dpe = frota.get(mat, {}).get("dpe")
         if dpe and dpe > ultimo + timedelta(days=7):
             achado("semana", mat, f"Está na previsão da semana, mas a DPE é {dpe:%d/%m/%Y}.")
-    por_mat = Counter(e["aeronave"] for e in baixadas)
-    if baixadas:
-        achado("baixa-siloms", "", f"{len(baixadas)} emergências com baixa na planilha seguem abertas no SILOMS: "
-               + ", ".join(f"{m} ({n})" for m, n in sorted(por_mat.items())) + ".")
+    for mat in sorted({e["aeronave"] for e in baixadas}):
+        n = sum(e["aeronave"] == mat for e in baixadas)
+        achado("baixa-siloms", mat, f"{n} {'emergências com baixa na planilha seguem abertas' if n > 1 else 'emergência com baixa na planilha segue aberta'} no SILOMS.")
     ordem = list(TITULOS)
     achados.sort(key=lambda x: (x["regra"] not in GRAVES, ordem.index(x["regra"]), x["aeronave"]))
     return ultimo, achados
