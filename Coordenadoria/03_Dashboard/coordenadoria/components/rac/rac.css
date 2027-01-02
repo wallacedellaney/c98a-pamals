@@ -1,0 +1,15 @@
+.manchete .grande.ha { color: var(--vermelho); } .alertas { margin-bottom: 18px; }
+.bloco { background: var(--placa); border-radius: 10px; padding: 16px 20px; margin-bottom: 18px; } .bloco h3 { font-size: 22px; line-height: 1.25; } .bloco details { margin-top: 10px; }
+.repetidas { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px 26px; font-size: 14.5px; } .repetidas li > div { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.chip { border-radius: 5px; padding: 1px 8px; font-size: 14px; font-weight: 700; background: #f4716a33; } .chip:hover { background: #f4716a55; } .chip.fraco, .limpos .chip { background: #ffffff14; } .chip.fraco { color: var(--suave); } .chip.fraco:hover, .limpos .chip:hover { background: #ffffff2b; }
+.busca { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 14px; font-size: 14px; }
+.busca input { font: inherit; font-size: 15px; color: var(--tinta); background: var(--placa); border: 1px solid #4a5c69; border-radius: 6px; padding: 8px 12px; width: min(360px, 100%); } .busca input:focus { outline: 2px solid var(--tinta); outline-offset: 1px; }
+.linha.rc { display: grid; grid-template-columns: minmax(230px, 262px) minmax(0, 1fr); gap: 8px 22px; align-items: start; border-top: 1px solid var(--linha); padding: 14px 0; } .base-topo + .linha.rc { margin-top: 10px; }
+.quem-e { display: grid; grid-template-columns: 30px 56px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; margin-bottom: 10px; } .quem-e:hover .mat { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.linha.rc .donos { margin-top: 0; } .ja-baixa { margin-top: 10px; }
+.rc-longa { border-top: 1px solid var(--linha); padding: 9px 0; } .rc-longa > summary { font-size: 15px; color: var(--tinta); margin: 0; } .rc-longa > summary b { font-size: 18px; margin: 0 6px; } .rc-longa .acoes { margin: 10px 0 12px; }
+.limpos { border-top: 1px solid var(--linha); padding-top: 10px; margin-top: 10px; font-size: 14px; color: var(--suave); } .limpos .chip { color: var(--tinta); }
+@container (max-width: 800px) { .bloco { padding: 14px; } .linha.rc { grid-template-columns: minmax(0, 1fr); } }
+/* Um dono só: as peças dele em duas colunas, para a tela não ficar comprida. */
+.donos > div:only-child, .mais[open] { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0 26px; align-items: start; } .donos > div:only-child > h6, .mais, .mais > summary { grid-column: 1 / -1; }
+@container (max-width: 800px) { .donos > div:only-child, .mais[open] { grid-template-columns: minmax(0, 1fr); } }

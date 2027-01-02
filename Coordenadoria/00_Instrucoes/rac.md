@@ -152,18 +152,17 @@ Em vez de "% de completude" (sem base de cálculo confiável — a planilha só 
 
 Implementado em `paleta.py` (`faixa_pendencia`, `ORDEM_FAIXAS`).
 
-## "Pontos de atenção" só considera aeronaves dentro do contrato (2026-07-15)
+## Tela (refeita em 02/01/2027)
 
-Pedido do Wallace: "ajeita o dashboard inteiro com as novas informacoes,
-tira coisas das aeronaves fora do contrato nos pontos de atencao".
-`_pontos_atencao()` (RAC e Dashboard Geral) filtra `aeronaves` por
-`contrato == "Dentro do contrato"` antes de montar qualquer item da lista
-(sem condições, top pendências, PN mais crítico) — aeronave fora do
-contrato já tem seu próprio quantitativo em outro lugar da tela (cards),
-não precisa repetir aqui. No Dashboard Geral, os alertas de Disponibilidade
-Diária e Diagonal de Manutenção também passaram a excluir aeronaves fora
-do contrato (cruzando pela matrícula com o RAC), pro "pontos de atenção"
-ficar consistente em todas as fontes que ele combina.
+A montagem (2728 e 2730) continua no topo. Embaixo, três abas: **O que falta**, **Matriz por PN** e **Evolução**. Saíram os gráficos, os cartões de avião, os pontos de atenção e os filtros antigos.
+
+"O que falta" usa a mesma conta da ficha do avião (`data/faltas.py`): cálculo em `data/rac.py`, desenho em `components/rac/`, peça clicável em `components/painel_frota/emergencias.js` (a mesma da ficha), testes em `tests/test_rac_tela.py`.
+
+* Por base e avião, com **VEE ONE, FAB e sem provedor separados**. Clicar na peça mostra emergência, datas, DPE, tratamento e movimentos.
+* **AIFP ou IPLR aberta que a RAC não lista** e **peça com baixa na planilha que continua na RAC** aparecem à parte, sem contar como falta. A ANCE não entra: não para o avião.
+* **A mesma peça em mais de um avião:** primeiro as que param avião fora da montagem.
+* Montagem e parada longa têm dezenas de peças; cada avião abre ao clicar e não entra na conta do topo.
+* "Histórico na RAC" abre a tela do avião, com a evolução dia a dia.
 
 ## Montagem de aeronaves (2026-12-11)
 

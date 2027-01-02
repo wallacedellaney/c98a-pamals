@@ -83,6 +83,17 @@ def _emergencia(e, tratamentos, obs_siloms, hoje, atualizacoes=None):
             "obs": obs, "movimentos": enumeradas.movimentos(e, atualizacoes or {})}
 
 
+def formatador(tratamentos, obs_siloms, hoje, atualizacoes=None):
+    """Função que põe uma emergência no formato da tela, uma vez só para cada número."""
+    prontas = {}
+
+    def formatar(e):
+        if e["numero"] not in prontas:
+            prontas[e["numero"]] = _emergencia(e, tratamentos, obs_siloms, hoje, atualizacoes)
+        return prontas[e["numero"]]
+    return formatar
+
+
 def _diagonal_do_aviao(diagonal, mat, sigla, hoje):
     """Eventos de hoje em diante lançados pela base atual; se ela não lançou
     nada, os de outra base, com o nome dela."""
@@ -260,12 +271,7 @@ def montar_painel(dados, tabela_emergencias, registro, hoje, fontes=None, grupos
     obs_siloms = {s["numero"]: s["obs"] for s in siloms if s["obs"]}
     por_numero = {e["numero"]: e for e in emergencias}
 
-    prontas = {}
-
-    def formatar(e):
-        if e["numero"] not in prontas:
-            prontas[e["numero"]] = _emergencia(e, tratamentos, obs_siloms, hoje, atualizacoes)
-        return prontas[e["numero"]]
+    formatar = formatador(tratamentos, obs_siloms, hoje, atualizacoes)
     historico = montar_historico(dias, emergencias, registro, grupos, hoje)
     bases = {}
     for mat, a in dias[ultimo].items():
